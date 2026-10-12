@@ -6,9 +6,11 @@ A colour or paint sibling uses the base quartet when vertex positions, indices, 
 
 | Branch | Tip | Before framing | This run |
 | --- | --- | --- | --- |
-| #122 | `4fd2472d` | `pass=126/132` paper 5 / geom 1 | `models-validate assets=132 pass=0 fail=132` / `models-split paperwork=131 geometry=1` |
-| #125 | `73fc3a78` | script `pass=209/216` paper 0 / geom 7, ownership-corrected 45 | `models-validate assets=216 pass=0 fail=216` / `models-split paperwork=209 geometry=7` |
-| #129 | `f0b41659` | `pass=116/220` paper 102 / geom 2 | `models-validate assets=220 pass=0 fail=220` / `models-split paperwork=218 geometry=2` |
+| #122 | `baf077e0` | `pass=126/132` paper 5 / geom 1 | `models-validate assets=132 pass=0 fail=132` / `models-split paperwork=131 geometry=1` |
+| #125 | `fa6d7eb4` | script `pass=209/216` paper 0 / geom 7, ownership-corrected 45 | `models-validate assets=216 pass=0 fail=216` / `models-split paperwork=209 geometry=7` |
+| #129 | `019a1ac1` | `pass=116/220` paper 102 / geom 2 | `models-validate assets=220 pass=0 fail=220` / `models-split paperwork=218 geometry=2` |
+
+12 Oct 2026 recheck. `baf077e0`, `fa6d7eb4`, and `019a1ac1` add `Tools/ScriptCompileCheck` only. No FBX, still, manifest, or `LICENSES.md` changed, and none of the files carries the in-house line. The models-validate lines stay the ones in the table. Not a redo. The restructure count stays 13. #128 is still `44fbff3f`.
 
 `Container_20_Blue` and `Container_20_Green` still match `Container_20`. On #122 `c727dc0e` they bind their own pass 35 quartets, so the line no longer prints `material-variant`. On #129 they still print `material-variant of Container_20`, and that cage is not #122's file. `FireHydrant_Red` does not match the base cage. On #125 the six `_25` paints each have a pass 19 quartet. Those quartets fail framing. Their cage still matches `Sedan_Mid_A_25`. The four years do not match each other.
 

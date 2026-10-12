@@ -5,9 +5,9 @@ Re-checked 9 Oct 2026 with the tightened still and LOD rules. Rig worker #128 le
 | Branch | Tip | Baseline | This run |
 | --- | --- | --- | --- |
 | #128 | `44fbff3f` | `pass=0/7` paper 5 / geom 2 at `08a4d6b0` | `models-validate assets=7 pass=0 fail=7` / `models-split paperwork=5 geometry=2` |
-| #131 | `6dc8b9c4` | `pass=0/18` paper 5 / geom 13 at `ad1582a8` | `models-validate assets=18 pass=0 fail=18` / `models-split paperwork=5 geometry=13` |
+| #131 | `4faf7b89` | `pass=0/18` paper 5 / geom 13 at `ad1582a8` | `models-validate assets=18 pass=0 fail=18` / `models-split paperwork=5 geometry=13` |
 
-#128 still has no quartet, so it has no framing-fail list. #131 `6dc8b9c4` submits stills that are not a quartet. Those frames are framed now. The pass count stayed 0.
+#128 still has no quartet, so it has no framing-fail list. #131 `6dc8b9c4` submits stills that are not a quartet. Those frames are framed now. The pass count stayed 0. The 12 Oct tip `4faf7b89` adds `Tools/ScriptCompileCheck` and qualifies `CompressionLevel` in `SmoothMotion.cs`. No costume blend, fit file, or still changed. The summary line stays `pass=0/18`. Not a redo.
 
 #128 `44fbff3f` rewrites `Dummy_Mannequin_Tan_Hier_Clearance.fbx` again. The shipped Hier files did not change. Colour Hier geometry (positions, indices, UVs) still differs from `Dummy_Mannequin_Tan_Hier_Hi`, so they are not `material-variant` of the tan body. The checker still reads `Docs/LocoStills`, and the summary is unchanged: `pass=0/7`. No pass to spot-check.
 
