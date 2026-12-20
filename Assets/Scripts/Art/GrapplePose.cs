@@ -22,8 +22,10 @@ namespace Tag.Art
         public const bool LeadRight = false;
 
         /// <summary>
-        /// Extra outward yaw on both shoulders. The printed aim, latch, and pull
-        /// yaws stay the sample. The played hang replaces this with the raised arm.
+        /// Outward yaw, measured as negative on the left arm and positive on the right.
+        /// The printed aim, latch, and pull yaws already sit on that side, so the
+        /// body does not add a second spread. The opposite sign pulls the forearm
+        /// through the chest. It is not a lift and it does not change a timer.
         /// </summary>
         public const float ShoulderFlare = 24f;
 
@@ -56,7 +58,7 @@ namespace Tag.Art
         /// <summary>Left clavicle lift into the overhead grip.</summary>
         public const float HangShoulder = 8f;
 
-        /// <summary>Move the lead sample onto the left arm, then park the hang clear of the body.</summary>
+        /// <summary>Move the lead sample onto the left arm when the left hand fires.</summary>
         public static Sample ForBody(Sample s)
         {
             if (LeadRight) return s;
@@ -86,6 +88,17 @@ namespace Tag.Art
             s.KneeL = HangKnee;
             s.KneeR = HangKnee;
             return s;
+        }
+
+        /// <summary>
+        /// Extra pitch along the pull. 0 at the fall (−30°) and −32° at the pull (−80°).
+        /// </summary>
+        static float ForwardReach(float pitch)
+        {
+            float u = (pitch - (-30f)) / (-80f - (-30f));
+            if (u < 0f) u = 0f;
+            if (u > 1f) u = 1f;
+            return -32f * u;
         }
 
         /// <summary>Aim reach eases in. The aim preview stays on GrappleRopeTell.</summary>
@@ -125,10 +138,10 @@ namespace Tag.Art
         public const float LeanYawMax = 36f;
 
         public const float AimPitchR = -64f;
-        public const float AimYawR = -8f;
+        public const float AimYawR = 16f;
         public const float AimElbowR = -52f;
         public const float AimPitchL = -18f;
-        public const float AimYawL = 34f;
+        public const float AimYawL = -34f;
         public const float AimElbowL = -22f;
         public const float AimSpine = 12f;
         public const float AimHip = 6f;
@@ -138,41 +151,42 @@ namespace Tag.Art
         public const float AimElevShare = 0.40f;
         public const float AimYawShare = 0.50f;
 
-        public const float LatchPitchR = -136f;
-        public const float LatchYawR = -4f;
+        public const float LatchPitchR = -88f;
+        public const float LatchYawR = 28f;
         public const float LatchElbowR = -4f;
         public const float LatchPitchL = -42f;
-        public const float LatchYawL = 20f;
+        public const float LatchYawL = -28f;
         public const float LatchElbowL = -34f;
         public const float LatchSpine = 36f;
         public const float LatchHip = 20f;
         public const float LatchHead = -18f;
 
-        public const float PullPitchL = -126f;
-        public const float PullPitchR = -134f;
-        public const float PullYawL = 8f;
-        public const float PullYawR = -8f;
-        public const float PullElbowL = -4f;
-        public const float PullElbowR = -2f;
-        public const float PullSpine = 56f;
-        public const float PullHip = 36f;
-        public const float PullHead = -20f;
+        /// <summary>Free arm swings forward and up. The rope arm is the R sample.</summary>
+        public const float PullPitchL = -68f;
+        public const float PullPitchR = -118f;
+        public const float PullYawL = -52f;
+        public const float PullYawR = 28f;
+        public const float PullElbowL = -38f;
+        public const float PullElbowR = -46f;
+        public const float PullSpine = 4f;
+        public const float PullHip = 14f;
+        public const float PullHead = 18f;
         public const float HipYawShare = 0.40f;
         public const float HeadYawShare = 0.55f;
 
-        public const float StrideThighFwd = 20f;
-        public const float StrideThighBack = -30f;
+        public const float StrideThighFwd = 18f;
+        public const float StrideThighBack = 8f;
         public const float StrideKneeFwd = -32f;
-        public const float StrideKneeBack = -8f;
-        public const float TuckThigh = -6f;
-        public const float TuckKnee = -94f;
-        public const float TuckAlt = 7f;
+        public const float StrideKneeBack = -24f;
+        public const float TuckThigh = 52f;
+        public const float TuckKnee = -40f;
+        public const float TuckAlt = 2f;
 
         public const float WhipPitchR = -106f;
-        public const float WhipYawR = -6f;
+        public const float WhipYawR = 18f;
         public const float WhipElbowR = -6f;
         public const float WhipPitchL = 28f;
-        public const float WhipYawL = 18f;
+        public const float WhipYawL = -24f;
         public const float WhipElbowL = -36f;
         public const float WhipSpine = 28f;
         public const float WhipHip = 16f;
@@ -181,10 +195,10 @@ namespace Tag.Art
         public const float WhipHeadYaw = -8f;
 
         public const float MissPitchR = 76f;
-        public const float MissYawR = -40f;
+        public const float MissYawR = 28f;
         public const float MissElbowR = -112f;
         public const float MissPitchL = 12f;
-        public const float MissYawL = 16f;
+        public const float MissYawL = -16f;
         public const float MissElbowL = -32f;
         public const float MissSpine = -32f;
         public const float MissHip = -10f;
@@ -369,8 +383,8 @@ namespace Tag.Art
             float y = Clamp(leanYaw, -LeanYawMax, LeanYawMax);
             return new Sample
             {
-                ThighL = StrideThighBack,
-                ThighR = StrideThighBack + 4f,
+                ThighL = 16f,
+                ThighR = 12f,
                 KneeL = -20f,
                 KneeR = -22f,
                 ArmPitchL = LatchPitchL,
@@ -389,8 +403,10 @@ namespace Tag.Art
         }
 
         /// <summary>
-        /// Both hands on the line. phaseSin +1 puts a small stride on the left leg.
-        /// Falling vertical speed tucks the trail. The lean is the planar yaw only.
+        /// Yank toward the anchor. The rope hand sits just above the head with
+        /// the elbow bent. The free arm swings forward and up. The chest stays
+        /// on the rope. Both knees stay bent and the feet trail up behind the
+        /// hips. phaseSin swaps a small stride. Falling speed tucks the trail.
         /// </summary>
         public static Sample Pull(float phaseSin, float verticalSpeed, float leanYaw)
         {
@@ -604,7 +620,7 @@ namespace Tag.Art
             Sample aim = Aim(0f, 0f);
             if (aim.ArmPitchR >= aim.ArmPitchL) return false;
             if (aim.ElbowR > -40f) return false;
-            if (aim.ArmPitchR - LatchPitchR < 50f) return false;
+            if (aim.ArmPitchR - LatchPitchR < 20f) return false;
             Sample aimUp = Aim(30f, 0f);
             Sample aimDown = Aim(-30f, 0f);
             if (aimUp.ArmPitchR >= aim.ArmPitchR || aimDown.ArmPitchR <= aim.ArmPitchR) return false;
@@ -622,16 +638,22 @@ namespace Tag.Art
 
             Sample stride = Pull(1f, 24.7f, 0f);
             Sample tuck = Pull(1f, -16f, 0f);
-            if (stride.ArmPitchL > -100f || stride.ArmPitchR > -100f) return false;
+            if (stride.ArmPitchR > -100f || stride.ArmPitchR < -140f) return false;
+            if (stride.ElbowR > -40f) return false;
+            if (stride.ArmPitchL > -45f || stride.ArmPitchL < -85f) return false;
+            if (stride.ArmYawL > -50f) return false;
             if (Mathf.Abs(stride.ArmPitchL - tuck.ArmPitchL) > 0.05f) return false;
             if (Mathf.Abs(stride.ArmPitchR - tuck.ArmPitchR) > 0.05f) return false;
-            if (stride.ArmPitchL - stride.ArmPitchR > 16f) return false;
+            if (stride.ArmPitchR >= stride.ArmPitchL) return false;
             if (stride.ThighL <= stride.ThighR) return false;
-            if (tuck.KneeL > -80f || tuck.KneeR > -80f) return false;
-            if (tuck.KneeL >= stride.KneeL - 40f) return false;
-            if (stride.Spine < LatchSpine || stride.Hip < LatchHip) return false;
+            if (Mathf.Abs(stride.ThighL - stride.ThighR) > 12f) return false;
+            if (tuck.KneeL > -24f || tuck.KneeR > -24f) return false;
+            if (tuck.KneeL >= stride.KneeL) return false;
+            if (stride.Hip + stride.Spine > 28f) return false;
+            if (stride.Head < 8f) return false;
             Sample strideOther = Pull(-1f, 24.7f, 0f);
             if (strideOther.ThighR <= strideOther.ThighL) return false;
+            if (Mathf.Abs(strideOther.ThighL - strideOther.ThighR) > 12f) return false;
             Sample leaned = Pull(0f, 0f, LeanYawMax);
             if (Mathf.Abs(leaned.SpineYaw - LeanYawMax) > 0.05f) return false;
 
@@ -717,7 +739,7 @@ namespace Tag.Art
                 + " snapSpine=" + snap.Spine.ToString("0")
                 + " snapZ=" + snapHand.z.ToString("0.00")
                 + " returnPitch=" + home.ArmPitchR.ToString("0")
-                + " pull=two-hand-line"
+                + " pull=yank"
                 + " pullPitch=" + pull.ArmPitchR.ToString("0") + "/" + pull.ArmPitchL.ToString("0")
                 + " pullChest=" + (pull.Hip + pull.Spine).ToString("0")
                 + " pullZ=" + pullR.z.ToString("0.00") + "/" + pullL.z.ToString("0.00")
@@ -757,20 +779,14 @@ namespace Tag.Art
             if (snapHand.z > 0.15f) return false;
 
             Sample pull = Pull(0f, 0f, 0f);
-            if (pull.ArmPitchL > -120f || pull.ArmPitchR > -124f) return false;
-            if (Mathf.Abs(pull.ArmPitchL - pull.ArmPitchR) > 14f) return false;
-            if (pull.ElbowL < -12f || pull.ElbowR < -12f) return false;
-            if (pull.Spine + pull.Hip < 80f) return false;
-            if (pull.ArmPitchR >= VerbPoseClips.PunchStrikePitch - 40f) return false;
-            if (pull.Spine + pull.Hip <= VerbPoseClips.PunchHipPitch + VerbPoseClips.PunchSpinePitch + 40f) return false;
+            if (pull.ArmPitchR > -100f || pull.ArmPitchR < -140f) return false;
+            if (pull.ElbowR > -40f) return false;
+            if (pull.ArmPitchL > -45f || pull.ArmPitchL < -85f || pull.ArmYawL > -50f) return false;
+            if (pull.Spine + pull.Hip > 28f || pull.Spine + pull.Hip < 8f) return false;
+            if (pull.Head < 8f) return false;
+            if (pull.ArmPitchR >= VerbPoseClips.PunchStrikePitch) return false;
             if (snap.ArmPitchR <= VerbPoseClips.PunchRecoverPitch) return false;
             if (Mathf.Abs(whip.ElbowR - VerbPoseClips.PunchCockElbow) < 70f) return false;
-
-            Vector3 pullR = LeadHand(pull.Hip + pull.Spine, pull.ArmPitchR, pull.ArmYawR, pull.ElbowR);
-            Vector3 pullL = OffHand(pull.Hip + pull.Spine, pull.ArmPitchL, pull.ArmYawL, pull.ElbowL);
-            if (pullR.z < 0.35f || pullL.z < 0.35f) return false;
-            if (Mathf.Abs(pullR.z - pullL.z) > 0.22f) return false;
-            if (Mathf.Abs(pullR.y - pullL.y) > 0.28f) return false;
 
             if (ReadWeight(0f, true, 0f) < 0.94f) return false;
             if (ReadWeight(0f, false, 0f) > 0.001f) return false;
