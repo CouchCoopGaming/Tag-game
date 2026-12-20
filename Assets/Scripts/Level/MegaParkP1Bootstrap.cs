@@ -442,7 +442,7 @@ namespace Tag.Level
                 }
                 else if (r != null)
                     r.sharedMaterial = Pick(s.Mat);
-                if (MegaParkWorldDistrict.Hides(s.Name))
+                if (s.Kind != "fence" && MegaParkWorldDistrict.Hides(s.Name))
                 {
                     // The court replaces these infield lumps. Both go off so the
                     // hidden-collider note does not see a box with no mesh.

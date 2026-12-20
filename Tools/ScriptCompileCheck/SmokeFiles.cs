@@ -544,9 +544,12 @@ namespace Tag.Tools
                 log.AppendLine("kill box containment is not the shared plane");
                 return false;
             }
+            // Ignore only the explicitly non-fence block that hides replaced court objects.
+            string railCode = Regex.Replace(boot,
+                @"if\s*\(s\.Kind != ""fence"" && MegaParkWorldDistrict\.Hides\(s\.Name\)\)\s*\{[^{}]*\}", "");
             if (boot.IndexOf("s.Kind == \"fence\"", StringComparison.Ordinal) < 0
                 || boot.IndexOf("Visible rail collider", StringComparison.Ordinal) < 0
-                || boot.IndexOf("r.enabled = false", StringComparison.Ordinal) >= 0
+                || railCode.IndexOf("r.enabled = false", StringComparison.Ordinal) >= 0
                 || boot.IndexOf("MegaParkP1Layout.FenceRail", StringComparison.Ordinal) < 0
                 || boot.IndexOf("StripCollider(cube)", StringComparison.Ordinal) < 0
                 || mega.IndexOf("FenceRail, 0.08f", StringComparison.Ordinal) < 0)

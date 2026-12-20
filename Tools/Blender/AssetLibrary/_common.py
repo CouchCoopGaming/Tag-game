@@ -158,7 +158,7 @@ TEXTURED = (
     "Lib_Brick", "Lib_Asphalt", "Lib_Wood", "Lib_WoodDark", "Lib_Concrete",
     "Lib_Siding", "Lib_Roof", "Lib_RanchRoof", "Lib_Warn", "Lib_Soil", "Lib_Hydrant", "Lib_WoodWeather",
     "Lib_CourtDecal", "Lib_Bark", "Lib_MetalWorn", "Lib_ContainerRed", "Lib_ContainerBlue",
-    "Lib_CraneYellow", "Lib_ChainMesh", "Lib_LogEnd", "Lib_Pile",
+    "Lib_CraneYellow", "Lib_LogEnd", "Lib_Pile", "Lib_ChainMesh",
 )
 # Alpha-cutout albedo. The PNG alpha is the clip mask.
 CUTOUT = (
@@ -387,7 +387,7 @@ class Geo:
             self.mats.append(name)
         return self.mats.index(name)
 
-    def _ingest(self, src, mat, uv_scale, face_mats=None, grain=0.0):
+    def _ingest(self, src, mat, uv_scale, grain=0.0, face_mats=None):
         vmap = {}
         for v in src.verts:
             vmap[v] = self.bm.verts.new(v.co)
@@ -855,7 +855,7 @@ class Geo:
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         self._ingest(bm, mat, -1.0)
 
-    def mesh(self, verts, faces, mat, uv_scale=1.0, bevel=0.0, segs=0, face_mats=None, grain=0.0):
+    def mesh(self, verts, faces, mat, uv_scale=1.0, bevel=0.0, segs=0, grain=0.0, face_mats=None):
         """verts are Unity-space. faces are index tuples (quads preferred)."""
         bm = bmesh.new()
         bverts = [bm.verts.new(unity_to_blender(*v)) for v in verts]
@@ -865,7 +865,7 @@ class Geo:
             except ValueError:
                 continue
         self._finish_src(bm, bevel, segs)
-        self._ingest(bm, mat, uv_scale, face_mats, grain)
+        self._ingest(bm, mat, uv_scale, grain, face_mats)
 
     def arc_pipe(self, center, radius, height0, height1, a0, a1, tube, mat, segments=8, steps=8):
         """Tube along a horizontal arc. Angles in degrees, 0 = +Z, 90 = +X."""
@@ -1282,6 +1282,16 @@ def _ensure_materials():
             except (TypeError, AttributeError):
                 pass
             mat.use_backface_culling = False
+        if name == "Lib_AutoGlass" and "Transmission Weight" in bsdf.inputs:
+            bsdf.inputs["Transmission Weight"].default_value = 0.14
+            bsdf.inputs["Roughness"].default_value = 0.02
+            if "IOR" in bsdf.inputs:
+                bsdf.inputs["IOR"].default_value = 1.52
+            if "Coat Weight" in bsdf.inputs:
+                bsdf.inputs["Coat Weight"].default_value = 0.55
+            if "Coat Roughness" in bsdf.inputs:
+                bsdf.inputs["Coat Roughness"].default_value = 0.02
+        _car_clearcoat(nt, bsdf, name)
 
 
 def _object_from_geo(geo, name):
