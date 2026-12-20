@@ -75,6 +75,7 @@ namespace Tag.Art
             ("Landmark_PirateMast_Hi", new Vector3(5f, 0f, 15f), 25f, 1.0f),
             // Foxhole sits east of Spawn_SE (pad ends x=67.1). Scale 0.35 is the
             // largest yaw-0 footprint that stays on the map and off that pad.
+            // Stood minY is -1.574; stem +0.634 (see StemSeatYOffset) puts that berm on the lawn.
             ("Landmark_ArmyFoxhole_Hi", new Vector3(69.55f, 0f, 2.55f), 0f, 0.35f),
             // Helmet yaw 0 scale 0.30 already fills x 0.44-4.56. Larger covers Spawn_NW or leaves the map.
             ("Landmark_AstroHelmet_Hi", new Vector3(2.5f, 0f, 51.2f), 0f, 0.30f),
@@ -148,9 +149,9 @@ namespace Tag.Art
         /// Connected playground districts. Ski spines (x=24/48, z=18/36, 3.2 m wide) stay open.
         /// Fort slide mouths tuck inside the 2x2 lip; exits sit on a three-tile pit.
         /// PGK_Slide_TubeDeck_2m (yaw 90, stem 0, pivot z+5.90) is one chute each on
-        /// soft-play and astro. East forts keep the straight chute. Unity's mesh AABB
-        /// is still spanY ~1.14; do not add a rotation to fake the 1.91 crown.
-        /// Mega_SlideTube and PGK_Slide_Tube90 stay unspawned.
+        /// soft-play, astro, and army. The FBX rise is mesh +Z; StandTubeDeck pitches
+        /// the mesh -90 X so root-local Y is the crown (mouth center 1.91, shell top 2.48).
+        /// Knight keeps the straight chute. Mega_SlideTube and PGK_Slide_Tube90 stay unspawned.
         /// Horizontal Toy_TunnelTube / Mega_CrawlTunnel runs are the crawl instead.
         /// </summary>
         int PlaceChasePlayground(Transform root)
@@ -178,21 +179,34 @@ namespace Tag.Art
             n += GroundAccent(root, "Play_Mushroom_SW", new Vector3(4.5f, 0f, 6.94f), 0f, "Toy_MushroomSteps");
             n += PathBridges(root);
             n += PathCues(root);
+            n += FortWestSpring(root);
             n += MerryNorthCluster(root);
+            n += MerryWestSpring(root);
             n += EastNorthCluster(root);
             n += SoftPlaySouthCluster(root);
+            n += SoftSlideBeam(root);
+            n += SoftRingWall(root);
+            n += AstroRingWall(root);
+            n += RingArmyBars(root);
+            n += ArmyApronStep(root);
+            n += ArmyMouthStep(root);
+            n += RingKnightBars(root);
+            n += KnightMouthStep(root);
+            n += KnightEastMouthStep(root);
             n += EastSouthCluster(root);
             n += WestNorthCluster(root);
             // Overhead bars. West stays at x=11 (the mast owns x-9.5 around z 12-18).
             // East sits at x=62.5, just inside the kickball pad's open west edge.
-            // Segments stop at the EW spines; you cross those on foot.
+            // Segments stop at the EW spines except one west span across the south spine.
             n += MonkeyLane(root, "Play_Bars_W", 11f, new[] { 12.6f, 22f, 26.2f, 30.4f, 40.2f });
+            n += SoftMerryBar(root);
             n += MonkeyLane(root, "Play_Bars_E", 62.5f, new[] { 13.2f, 22f, 26.2f, 30.4f, 40.2f, 44.4f });
             // Beams end 0.25 m short of the loop towers and stay off both EW spines.
             // West run z 20.75-29.75 (tower deck starts z=30). East run z 24.25-33.25
             // (tower deck ends z=24, north spine starts 34.4).
             n += BeamLane(root, "Play_Beam_W", 13.5f, new[] { 22.25f, 25.25f, 28.25f });
             n += BeamLane(root, "Play_Beam_E", 60.5f, new[] { 25.75f, 28.75f, 31.75f });
+            n += SwingWestBeam(root);
 
             // Outer ring: monkey run + tube/crawl + a deck tower whose slide feeds the ring lane.
             n += OuterRing(root, "Play_Ring_S", new Vector3(36f, 0f, 3f), true);
@@ -221,11 +235,10 @@ namespace Tag.Art
             var parent = MakeGroup(root, name, origin, yaw);
             var pieces = new List<(string id, Vector3 p, float y)>();
             // Inner pit wing would sit on the Conn ramp. Outer wing, plus a second outer column.
-            // One tube on each west fort. Same pivot as the seated pair: yaw 90, stem 0, z+5.90.
-            // East is not a second seat. In the FBX the rise is mesh Z (0.03..2.48) and Y is
-            // only ±0.57; Unity's placed AABB matches that (spanY ~1.14), so the crown is not
-            // on the 2.00 deck. No extra rotation. Knight and army keep the straight chute.
-            bool deckTube = name == "Play_SoftPlay" || name == "Play_AstroLoft";
+            // Yaw 90, stem 0, pivot z+5.90. Soft-play and astro are the west pair.
+            // Army is the one east chute: upright sleeve is 1.49 m off the spiral climber.
+            // Knight keeps the straight chute.
+            bool deckTube = name == "Play_SoftPlay" || name == "Play_AstroLoft" || name == "Play_ArmyBunker";
             AddDeckTower(pieces, 0f, 0f, true, OuterPitSide(origin.x, yaw), deckTube);
             // Stoop on the 0.40 grid, beside the ground stair.
             pieces.Add(("PGK_Deck_1x1_LOD0", new Vector3(1.5f, Deck040, -2.5f), 0f));
@@ -305,15 +318,23 @@ namespace Tag.Art
         }
 
         /// <summary>
-        /// Bunker / keep ground floor: crawl, outer net, short ladder, tall rung, and a spiral climber.
-        /// The slide spiral and the tube street stay on the west play places. This climber is the east verb:
-        /// feet on y=0, top at 2.40, so it reaches the 2.00 deck. West forts do not get a copy.
+        /// Bunker / keep ground floor: crawl, outer net, short ladder, tall rung, spiral climber,
+        /// a spring between that climb and the crawl, a spring between the conn and the climb,
+        /// and one supply crate on the outer apron.
+        /// The slide spiral, tube street, dome, and ground slide stay on the west play places.
+        /// The climber is the east climb: feet on y=0, top at 2.40, so it reaches the 2.00 deck.
+        /// West forts do not get a copy.
         /// </summary>
         static void AddBunkerAnnex(List<(string id, Vector3 p, float y)> pieces)
         {
             // South rim misses Spawn_SE (x <= 60). North rim stays ~1 m off the ground stair.
             // Knight yaw 180 flips this clear of Spawn_NE.
             pieces.Add(("Mega_CrawlTunnel", new Vector3(-2f, 0f, -4.5f), 0f));
+            // Crate on the outer apron, not in either mouth. Crawl wall is local z=-5.896
+            // (mesh z ±1.396). Center z=-6.81 leaves 0.56 m. Local x=-0.80 is 2.4 m off both
+            // mouths (x=-6 and x=+2). Army world (57.20, 2.94), 1.72 m west of Spawn_SE's bumper.
+            // Knight yaw 180 world (58.80, 51.06): 0.56 m north of the crawl, 1.68 m west of the shield.
+            pieces.Add(("Toy_Crate", new Vector3(-0.80f, 0f, -6.81f), 0f));
             pieces.Add(("Mega_ClimbNet", new Vector3(5f, 0f, -1.5f), 90f));
             // 1.8 m ladder on the net side of the deck. Reaches the 1.60 deck, not the 2.00 cap.
             // x=1.20 is ~0.16 m off the deck edge; z=0.45 stays ~0.1 m south of the corner post.
@@ -326,6 +347,19 @@ namespace Tag.Art
             // Army: x 59.9-61.8, z 8.8-10.7, 0.40 m south of the south bar and 0.66 m west of it.
             // Knight yaw 180: x 54.2-56.1, z 43.3-45.2, 1.7 m north of Conn_Knight.
             pieces.Add(("Toy_SpiralClimber", new Vector3(2.80f, 0f, 0f), 0f));
+            // Spring on the conn side of the spiral. Spiral face is local z=0.946.
+            // Center z=1.748 leaves 0.56 m. Conn edge is local z=2.65, 0.66 m past the spring.
+            // Local x=2.80 lines up with the spiral and stays 0.95 m off the safety tiles.
+            // Army world (60.80, 11.50): x 60.45-61.30, z 11.26-11.74, 1.16 m west of the east bars.
+            // Knight yaw 180 world (55.20, 42.50): x 54.70-55.55, z 42.26-42.74.
+            // West play places do not get this.
+            pieces.Add(("Toy_SpringRider", new Vector3(2.80f, 0f, 1.748f), 0f));
+            // Spring between the crawl and the spiral. Crawl north face is local z=-3.104.
+            // South safety tiles end at local z=-1.5. Center z=-2.302 leaves 0.56 m off both.
+            // Local x=2.80 lines up with the spiral. West play places do not get this.
+            // Army world (60.80, 7.45): x 60.45-61.30, z 7.21-7.69.
+            // Knight yaw 180 world (55.20, 46.55): x 54.70-55.55, z 46.31-46.79.
+            pieces.Add(("Toy_SpringRider", new Vector3(2.80f, 0f, -2.302f), 0f));
         }
 
         /// <summary>
@@ -333,7 +367,7 @@ namespace Tag.Art
         /// Slide mouth tucks under the 2.00 deck; exit is on mulch (authored SlideGroundMouthY).
         /// </summary>
         /// <param name="pitSide">-1 or +1 = that local-X wing only. 2 = both wings (rings).</param>
-        /// <param name="deckTube">Soft-play and astro: PGK_Slide_TubeDeck_2m instead of the straight chute.</param>
+        /// <param name="deckTube">Soft-play, astro, and army: PGK_Slide_TubeDeck_2m instead of the straight chute.</param>
         static void AddDeckTower(List<(string id, Vector3 p, float y)> pieces, float cx, float cz, bool slidePositiveZ, int pitSide, bool deckTube = false)
         {
             pieces.Add(("PGK_Post_Square_3m_LOD0", new Vector3(cx - 1f, 0f, cz - 1f), 0f));
@@ -523,7 +557,11 @@ namespace Tag.Art
             {
                 ("Toy_SpringRider", new Vector3(-1f, 0f, -0.5f), -20f),
                 ("Toy_Seesaw", new Vector3(1f, 0f, 1f), 90f),
-                ("Toy_Bumper", new Vector3(-0.5f, 0f, 1.25f), 0f),
+                // South of the army crawl. The old seat was 0.09 m off the east mouth.
+                // World mesh x 59.27-60.73, z 1.83-3.29: 0.57 m off the crawl's southeast
+                // corner, so that mouth stays open. 0.57 m off the spring, 2.09 m off the
+                // seesaw, 1.72 m off the crate. Spines start at z=16.4.
+                ("Toy_Bumper", new Vector3(-2.136f, 0f, 0.565f), 0f),
             });
         }
 
@@ -553,8 +591,8 @@ namespace Tag.Art
 
         /// <summary>
         /// Bars yaw 90 run along Z and abut at 4.2 m. Centers stop short of the EW spines
-        /// (z 16.4-19.6 and 34.4-37.6). West x=11 misses the pirate mast and the astro
-        /// spiral. East x=62.5 is on the kickball pad's open west edge.
+        /// (z 16.4-19.6 and 34.4-37.6) except SoftMerryBar. West x=11 misses the pirate mast
+        /// and the astro spiral. East x=62.5 is on the kickball pad's open west edge.
         /// </summary>
         int MonkeyLane(Transform root, string name, float x, float[] centersZ)
         {
@@ -563,6 +601,22 @@ namespace Tag.Art
             foreach (var z in centersZ)
                 pieces.Add(("PGK_Monkey_4m_LOD0", new Vector3(x, 0f, z), 90f));
             return SpawnList(parent, pieces);
+        }
+
+        /// <summary>
+        /// One overhead monkey linking soft-play to merry across the south spine.
+        /// Posts land at z 15.74-15.82 and z 19.74-19.82, outside the spine (z 16.4-19.6).
+        /// Rungs are at y=2, so the chase under them stays open. The south post is 0.58 m
+        /// south of the spine, the north post 0.14 m north of it and 0.14 m off the next bar.
+        /// Same x=11 line as the west bars.
+        /// </summary>
+        int SoftMerryBar(Transform root)
+        {
+            var parent = MakeGroup(root, "Play_Bars_SoftMerry", new Vector3(11f, 0f, 17.78f), 0f);
+            return SpawnList(parent, new List<(string id, Vector3 p, float y)>
+            {
+                ("PGK_Monkey_4m_LOD0", Vector3.zero, 90f),
+            });
         }
 
         /// <summary>
@@ -635,7 +689,7 @@ namespace Tag.Art
         /// The SW bench used to sit on the climb net (x-9.85). It is now west of that net.
         /// Soft-play's bench is west of the tube street, not in it.
         /// NE is a bench, not a second arch: the existing arch already clears bars and court by ~1.6 m.
-        /// Merry already has a west bench and a south picnic, so no extra seat there.
+        /// Merry's pad keeps its west bench and south picnic. The west lawn spring is separate.
         /// Soft-play's east shoulder gets a spring rider. The tube street, the north pit,
         /// and the west side of the net all still have an exit, so nothing was removed.
         /// </summary>
@@ -752,8 +806,136 @@ namespace Tag.Art
         }
 
         /// <summary>
+        /// East-west wall run from the soft-play ground-slide mouth to the south ring.
+        /// The mouth ends at world x=20.54, z=1.02. The ring ground stair starts at x=27.55.
+        /// Three panels (1.6 m centers, yaw 0) span x 21.40-26.20 at z=1.70: 0.86 m off the
+        /// slide, 1.35 m off that stair. The ring side stair is at z=2.55, 0.79 m north.
+        /// South of the pirate carpet and the outer lane. Not a Mega tube.
+        /// </summary>
+        int SoftRingWall(Transform root)
+        {
+            var parent = MakeGroup(root, "Play_Wall_SoftRing", new Vector3(23.80f, 0f, 1.70f), 0f);
+            return SpawnList(parent, new List<(string id, Vector3 p, float y)>
+            {
+                ("Toy_WallPanel", new Vector3(-1.6f, 0f, 0f), 0f),
+                ("Toy_WallPanel", new Vector3(0f, 0f, 0f), 0f),
+                ("Toy_WallPanel", new Vector3(1.6f, 0f, 0f), 0f),
+            });
+        }
+
+        /// <summary>
+        /// East-west wall run from the astro dome to the north ring side stair.
+        /// Dome ends at x=20.05 (z 49.56-52.34). Side stair starts at x=25.88, z 50.55-51.45.
+        /// Two panels span x 21.36-24.56 at z=51: 1.31 m off the dome, 1.32 m off the stair.
+        /// North of the astro tube street (ends z=48.97) and the outer lane (ends z=47.25).
+        /// </summary>
+        int AstroRingWall(Transform root)
+        {
+            var parent = MakeGroup(root, "Play_Wall_AstroRing", new Vector3(22.96f, 0f, 51f), 0f);
+            return SpawnList(parent, new List<(string id, Vector3 p, float y)>
+            {
+                ("Toy_WallPanel", new Vector3(-0.8f, 0f, 0f), 0f),
+                ("Toy_WallPanel", new Vector3(0.8f, 0f, 0f), 0f),
+            });
+        }
+
+        /// <summary>
+        /// Two more 4.2 m monkeys continuing the south ring's east bar.
+        /// Ring centers are 31.8 / 36.0 / 40.2 at z=3.35, so the next seats are 44.4 and 48.6.
+        /// West edge x=42.3 abuts the ring monkey. East edge x=50.7 is 1.3 m west of the
+        /// army crawl mouth (x=52, z 3.85-6.65). The bars sit south of that mouth.
+        /// </summary>
+        int RingArmyBars(Transform root)
+        {
+            var parent = MakeGroup(root, "Play_Bars_RingArmy", new Vector3(46.5f, 0f, 3.35f), 0f);
+            return SpawnList(parent, new List<(string id, Vector3 p, float y)>
+            {
+                ("PGK_Monkey_4m_LOD0", new Vector3(-2.1f, 0f, 0f), 0f),
+                ("PGK_Monkey_4m_LOD0", new Vector3(2.1f, 0f, 0f), 0f),
+            });
+        }
+
+        /// <summary>
+        /// One mushroom on the army south apron, between the ring-army bars and the crate.
+        /// Bars end at x=50.7. Crawl south wall is z=3.854 (x 52-60). Crate west edge is x=56.85.
+        /// Mesh x 52.48-55.07, z 2.41-3.29: 1.78 m off the bars and the crate, 0.56 m south of the wall.
+        /// The west mouth (x=52, z 3.85-6.65) stays open. Knight does not get a copy.
+        /// </summary>
+        int ArmyApronStep(Transform root)
+        {
+            var parent = MakeGroup(root, "Play_Step_ArmyApron", new Vector3(53.73f, 0f, 2.85f), 0f);
+            return SpawnList(parent, new List<(string id, Vector3 p, float y)>
+            {
+                ("Toy_MushroomSteps", Vector3.zero, 0f),
+            });
+        }
+
+        /// <summary>
+        /// One mushroom on the approach to the army crawl's west mouth.
+        /// Mouth is x=52, z 3.85-6.65. Edge rail south starts at z=6.23. Bars end at z=3.39.
+        /// Mesh x 48.85-51.44, z 4.56-5.44: 0.56 m west of the mouth, 0.78 m south of the rail.
+        /// The mouth stays open. Knight does not get a copy.
+        /// </summary>
+        int ArmyMouthStep(Transform root)
+        {
+            var parent = MakeGroup(root, "Play_Step_ArmyMouth", new Vector3(50.10f, 0f, 5.00f), 0f);
+            return SpawnList(parent, new List<(string id, Vector3 p, float y)>
+            {
+                ("Toy_MushroomSteps", Vector3.zero, 0f),
+            });
+        }
+
+        /// <summary>
+        /// Three more 4.2 m monkeys continuing the north ring's east bar toward the knight crawl.
+        /// North ring centers are 31.8 / 36.0 / 40.2 at z=51, so the next seats are 44.4, 48.6, 52.8.
+        /// West edge x=42.3 abuts the ring monkey. East edge x=54.9 is 1.1 m west of the
+        /// knight crawl mouth (x=56, z 47.35-50.15). The bars sit north of that mouth.
+        /// </summary>
+        int RingKnightBars(Transform root)
+        {
+            var parent = MakeGroup(root, "Play_Bars_RingKnight", new Vector3(48.6f, 0f, 51f), 0f);
+            return SpawnList(parent, new List<(string id, Vector3 p, float y)>
+            {
+                ("PGK_Monkey_4m_LOD0", new Vector3(-4.2f, 0f, 0f), 0f),
+                ("PGK_Monkey_4m_LOD0", new Vector3(0f, 0f, 0f), 0f),
+                ("PGK_Monkey_4m_LOD0", new Vector3(4.2f, 0f, 0f), 0f),
+            });
+        }
+
+        /// <summary>
+        /// One mushroom on the approach to the knight crawl's west mouth.
+        /// Mouth is x=56, z 47.35-50.15. Ring-knight bars sit at z=50.96. The climb net ends at z=48.
+        /// Mesh x 52.85-55.44, z 49.04-49.92: 0.56 m west of the mouth, 1.04 m off the net and the bars.
+        /// Army does not get a copy.
+        /// </summary>
+        int KnightMouthStep(Transform root)
+        {
+            var parent = MakeGroup(root, "Play_Step_KnightMouth", new Vector3(54.10f, 0f, 49.48f), 0f);
+            return SpawnList(parent, new List<(string id, Vector3 p, float y)>
+            {
+                ("Toy_MushroomSteps", Vector3.zero, 0f),
+            });
+        }
+
+        /// <summary>
+        /// One mushroom on the approach to the knight crawl's east mouth.
+        /// Mouth is x=64, z 47.35-50.15. Center (65.806, 48.75) puts the mesh at
+        /// x 64.56-67.15, z 48.31-49.19: 0.56 m east of the opening, centered on it.
+        /// The shield starts at z=51.58. Spawn_NE's bumper stays south of z=47.1.
+        /// Army does not get a copy. Spawn_SE's bumper is south of that mouth, 0.57 m off the crawl.
+        /// </summary>
+        int KnightEastMouthStep(Transform root)
+        {
+            var parent = MakeGroup(root, "Play_Step_KnightEast", new Vector3(65.806f, 0f, 48.75f), 0f);
+            return SpawnList(parent, new List<(string id, Vector3 p, float y)>
+            {
+                ("Toy_MushroomSteps", Vector3.zero, 0f),
+            });
+        }
+
+        /// <summary>
         /// South apron of soft-play. The tube mesh ends at z=5.03; the ground slide starts at x=19.26.
-        /// Beam, mushroom, spring, and two hop tiles on the open lawn. Not a bench.
+        /// Beam, mushrooms, a step under the tube wall, spring, and two hop tiles. Not a bench.
         /// Astro is not copied: its local -Z points at the north edge, onto the helmet lawn.
         /// </summary>
         int SoftPlaySouthCluster(Transform root)
@@ -766,11 +948,79 @@ namespace Tag.Art
                 // Yaw 90: length along Z. x 11.16-12.04, z 1.86-4.45.
                 // 0.58 m south of the tube mesh. 0.86 m west of the beam.
                 ("Toy_MushroomSteps", new Vector3(-2.9f, 0f, 0.6f), 90f),
+                // Yaw 0: length along X, under the tube wall. x 13.15-15.74, z 3.46-4.34.
+                // 0.68 m north of the beam and 0.68 m south of the tube mesh.
+                // 1.11 m east of the north-south mushrooms and 1.11 m west of the spring.
+                ("Toy_MushroomSteps", new Vector3(-0.10f, 0f, 1.30f), 0f),
                 // Feet y=0. x 16.85-17.70, 1.56 m west of the ground slide.
                 ("Toy_SpringRider", new Vector3(2.7f, 0f, 0.7f), 0f),
                 // Two hop tiles south of the beam on the open apron (merry/NE mirror).
                 ("PGK_Safety_Tile_1m_LOD0", new Vector3(-0.6f, 0.02f, -1.35f), 0f),
                 ("PGK_Safety_Tile_1m_LOD0", new Vector3(0.6f, 0.02f, -1.35f), 0f),
+            });
+        }
+
+        /// <summary>
+        /// Balance beam between the soft-play south spring and the ground slide.
+        /// Spring ends x=17.70. Slide starts x=19.26. Yaw 90 is 0.12 m thick in X.
+        /// Center (18.48, 2.97): mesh x 18.42-18.54, z 1.47-4.47.
+        /// 0.72 m off the spring and the slide, 0.56 m south of the tube mesh (z=5.03).
+        /// Outside the SoftS aisles. Astro does not get a copy.
+        /// </summary>
+        int SoftSlideBeam(Transform root)
+        {
+            var parent = MakeGroup(root, "Play_Beam_SoftSlide", new Vector3(18.48f, 0f, 2.97f), 0f);
+            return SpawnList(parent, new List<(string id, Vector3 p, float y)>
+            {
+                ("PGK_Balance_Beam_3m_LOD0", Vector3.zero, 90f),
+            });
+        }
+
+        /// <summary>
+        /// Balance beam between the east bars and the swing frame, north of the kickball fence.
+        /// Bar face is x=62.54. Swing's west bar starts at x=64.35. Yaw 90 is 0.12 m thick in X.
+        /// Center (63.45, 31.20): mesh x 63.39-63.51, z 29.70-32.70.
+        /// 0.85 m off the bars and 0.84 m off the swing. 1.16 m north of the kickball fence.
+        /// 1.70 m south of the north spine. The diamond stays open.
+        /// </summary>
+        int SwingWestBeam(Transform root)
+        {
+            var parent = MakeGroup(root, "Play_Beam_SwingW", new Vector3(63.45f, 0f, 31.20f), 0f);
+            return SpawnList(parent, new List<(string id, Vector3 p, float y)>
+            {
+                ("PGK_Balance_Beam_3m_LOD0", Vector3.zero, 90f),
+            });
+        }
+
+        /// <summary>
+        /// Spring on the soft-play west approach, between hopscotch SW and the arrival bench.
+        /// A 3 m beam does not fit between the SW mushroom and the climb net. Astro does not get this.
+        /// Center (8.53, 7.23): mesh x 8.18-9.03, z 6.99-7.47.
+        /// 1.01 m north of the arrival bench, 0.83 m south of the SW bench, 0.75 m west of the climb net.
+        /// 0.74 m from the nearest hopscotch tile and from the west tube cap.
+        /// The mushroom at (4.5, 6.94) stays the exit step.
+        /// </summary>
+        /// <summary>
+        /// Landmark on the merry west lawn, in line with the west bench.
+        /// Bench face is x=3.775. The map edge is x=0. Center (2.50, 24): mesh x 2.15-3.00, z 23.76-24.24.
+        /// 2.15 m off the edge, 0.78 m west of the bench, 1.37 m north of the picnic.
+        /// The pad seats stay. The merry-spine bar is unchanged.
+        /// </summary>
+        int MerryWestSpring(Transform root)
+        {
+            var parent = MakeGroup(root, "Play_Spring_MerryW", new Vector3(2.50f, 0f, 24f), 0f);
+            return SpawnList(parent, new List<(string id, Vector3 p, float y)>
+            {
+                ("Toy_SpringRider", Vector3.zero, 0f),
+            });
+        }
+
+        int FortWestSpring(Transform root)
+        {
+            var parent = MakeGroup(root, "Play_Spring_FortW", new Vector3(8.53f, 0f, 7.23f), 0f);
+            return SpawnList(parent, new List<(string id, Vector3 p, float y)>
+            {
+                ("Toy_SpringRider", Vector3.zero, 0f),
             });
         }
 
@@ -907,6 +1157,11 @@ namespace Tag.Art
             if (prefab == null) return null;
             var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
             if (go == null) go = Instantiate(prefab);
+            // Single-node FBX keeps the stand-up rotation on this root (bakeAxisConversion is off).
+            // Yaw below replaces it. Capture first so decks, tiles, crawls, and shields stay upright.
+            var importRot = go.transform.localRotation;
+            var importPos = go.transform.localPosition;
+            var importScale = go.transform.localScale;
             go.name = name;
             go.transform.SetParent(parent, false);
             // Author Y = support/attach plane; stem offset fixes FBX pivot quirks (slide mouth, stair tread).
@@ -915,6 +1170,9 @@ namespace Tag.Art
             go.transform.localPosition = localPos;
             go.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
             go.transform.localScale = Vector3.one * scale;
+            BakeImportPose(go, importRot, importPos, importScale);
+            if (name.StartsWith("PGK_Slide_TubeDeck"))
+                StandTubeDeck(go);
             StripImportCameras(go);
             SnapFeetToLocalY(go, authoredY);
             // Strip import/prefab colliders so Ensure can rebuild same-frame (ParkPropDresser path).
@@ -925,13 +1183,115 @@ namespace Tag.Art
         }
 
         /// <summary>
+        /// Single-node imports store the mesh on the root, with the Blender -90 X (and any
+        /// Lcl translation) on that same transform. Multi-node imports use an empty root, so
+        /// this is a no-op and the children keep their own poses. Root stays yaw-only.
+        /// </summary>
+        static void BakeImportPose(GameObject root, Quaternion importRot, Vector3 importPos, Vector3 importScale)
+        {
+            if (root == null) return;
+            var mf = root.GetComponent<MeshFilter>();
+            if (mf == null || mf.sharedMesh == null) return;
+            bool rot = Quaternion.Angle(importRot, Quaternion.identity) > 0.05f;
+            bool pos = importPos.sqrMagnitude > 1e-8f;
+            bool scl = (importScale - Vector3.one).sqrMagnitude > 1e-8f;
+            if (!rot && !pos && !scl) return;
+
+            var pose = new GameObject("Pose");
+            pose.transform.SetParent(root.transform, false);
+            pose.transform.localPosition = importPos;
+            pose.transform.localRotation = importRot;
+            pose.transform.localScale = importScale;
+            var copy = pose.AddComponent<MeshFilter>();
+            copy.sharedMesh = mf.sharedMesh;
+            var src = root.GetComponent<MeshRenderer>();
+            if (src != null)
+            {
+                var dst = pose.AddComponent<MeshRenderer>();
+                dst.sharedMaterials = src.sharedMaterials;
+                dst.shadowCastingMode = src.shadowCastingMode;
+                dst.receiveShadows = src.receiveShadows;
+                Object.DestroyImmediate(src);
+            }
+            Object.DestroyImmediate(mf);
+        }
+
+        /// <summary>
+        /// FBX rise is mesh +Z (0.028..2.482) and the sleeve is Y (±0.572). If BakeImportPose
+        /// already stood the mesh up, spanY is the rise and this returns. Otherwise pitch
+        /// -90 X so +Z lands on +Y. High-mouth center is then y=1.91; shell top is 2.48.
+        /// </summary>
+        static void StandTubeDeck(GameObject root)
+        {
+            if (root == null || LocalSpanY(root) >= 2f) return;
+            var pitch = Quaternion.Euler(-90f, 0f, 0f);
+            var filters = root.GetComponentsInChildren<MeshFilter>(true);
+            for (int i = 0; i < filters.Length; i++)
+            {
+                var mf = filters[i];
+                if (mf == null) continue;
+                if (mf.transform == root.transform)
+                    LiftRootMesh(root, mf, pitch);
+                else
+                    mf.transform.localRotation = pitch * mf.transform.localRotation;
+            }
+        }
+
+        static void LiftRootMesh(GameObject root, MeshFilter mf, Quaternion pitch)
+        {
+            var sleeve = new GameObject("Sleeve");
+            sleeve.transform.SetParent(root.transform, false);
+            sleeve.transform.localRotation = pitch;
+            var copy = sleeve.AddComponent<MeshFilter>();
+            copy.sharedMesh = mf.sharedMesh;
+            var src = root.GetComponent<MeshRenderer>();
+            if (src != null)
+            {
+                var dst = sleeve.AddComponent<MeshRenderer>();
+                dst.sharedMaterials = src.sharedMaterials;
+                Object.DestroyImmediate(src);
+            }
+            Object.DestroyImmediate(mf);
+        }
+
+        static float LocalSpanY(GameObject root)
+        {
+            bool any = false;
+            float minY = 0f, maxY = 0f;
+            var filters = root.GetComponentsInChildren<MeshFilter>(true);
+            for (int i = 0; i < filters.Length; i++)
+            {
+                var mf = filters[i];
+                if (mf == null || mf.sharedMesh == null) continue;
+                var b = mf.sharedMesh.bounds;
+                var c = b.center;
+                var e = b.extents;
+                for (int x = -1; x <= 1; x += 2)
+                for (int y = -1; y <= 1; y += 2)
+                for (int z = -1; z <= 1; z += 2)
+                {
+                    var local = root.transform.InverseTransformPoint(
+                        mf.transform.TransformPoint(c + new Vector3(e.x * x, e.y * y, e.z * z)));
+                    if (!any) { minY = maxY = local.y; any = true; }
+                    else
+                    {
+                        if (local.y < minY) minY = local.y;
+                        if (local.y > maxY) maxY = local.y;
+                    }
+                }
+            }
+            return any ? maxY - minY : 0f;
+        }
+
+        /// <summary>
         /// Name-based pivot seating. Author local Y means mulch feet or deck/mouth attach.
         /// Measured Unity AABB (Blender FBX height axis = Z in source): Straight mouth ~+1.77,
         /// Spiral feet ~+0.51, Stairs tread0 ~+0.06, Tube90 feet ~-0.52, Mega_SlideTube feet ~-0.24,
         /// Mega_ParkourRamp feet ~-0.26, Toy_TunnelTube ~-0.02, Mega_CrawlTunnel ~0, Toy_Bars ~+0.23,
         /// Seesaw ~+0.10, Bumper ~+0.17, Goal ~-0.05; Bars_Rail / Spinner / Monkey / Bench /
         /// VaultRail / WallPanel / SpringRider / Tower / Picnic / Safety_Tile / RubberTrack(~0.02) /
-        /// NetFrame / posts/decks ~0. Offset = -feetOrMouthY. Coarse - tune in Play if needed.
+        /// NetFrame / posts/decks ~0. Army foxhole stood minY -1.574 (buried until the stem lift).
+        /// Offset = -feetOrMouthY. Coarse - tune in Play if needed.
         /// </summary>
         static float StemSeatYOffset(string stem)
         {
@@ -954,6 +1314,7 @@ namespace Tag.Art
             // minY * landmarkUniformScale * slotScale. Slot scales are baked in; change both together.
             if (stem.StartsWith("Landmark_NinjaBlade")) return -0.334f; // 0.40 * 1.15 * slot 0.725
             if (stem.StartsWith("Landmark_CrashTorso")) return -0.322f; // 1.001 * 1.15 * slot 0.28
+            if (stem.StartsWith("Landmark_ArmyFoxhole")) return 0.634f; // 1.574 * 1.15 * slot 0.35
             // Mega_Spinner / Monkey / Bench / WallPanel / VaultRail / SpringRider / Tower / Picnic ~0
             return 0f;
         }
