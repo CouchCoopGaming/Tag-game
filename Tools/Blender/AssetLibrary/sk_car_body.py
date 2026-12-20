@@ -499,7 +499,7 @@ def _lamps(g, spec, lod):
         g.box((x, spec["lamp_y"], z_nose + 0.010), (0.22, 0.072, 0.014), "Lib_Headlamp", bevel=bev, segs=segs)
     g.box((0, spec["lamp_y"] - 0.02, z_nose - 0.004), (0.52, 0.09, 0.018), "Lib_Black")
     if lod == 0:
-        for i in range(4):
+        for i in range(int(spec.get("slats", 4))):
             g.box((0, spec["lamp_y"] - 0.048 + i * 0.022, z_nose + 0.008), (0.44, 0.008, 0.006), "Lib_SteelDark")
     if spec.get("bed_z0") is None:
         z_lens = spec["z0"] - 0.012
@@ -530,8 +530,29 @@ def _mirrors(g, spec, lod):
         g.box((sign * (x + 0.036), y + 0.012, z), (0.008, 0.036, 0.060), "Lib_Steel")
 
 
+def wheel_boxes(asset, spec, axles, name_fn):
+    """Tread slab. The contact patch is y = 0 when the axle is the tire radius.
+
+    A box centered on the axle with height about one radius leaves its bottom
+    0.15 m (sedan, hatch) or 0.18 m (pickup) above the rubber. This slab sits
+    in the carcass, 1.2 cm above the patch, inside the 3 cm slack limit.
+    """
+    radius = spec["tire_r"]
+    bottom = 0.012
+    height = 0.036
+    depth = min(0.09, radius * 0.26)
+    y = bottom + height * 0.5
+    for i, z in enumerate(axles):
+        for j, sign in enumerate((-1.0, 1.0)):
+            asset.box(
+                name_fn(i, j),
+                (sign * spec["tire_x"], y, z),
+                (spec["tire_half_w"] * 0.50, height, depth),
+            )
+
+
 def _wheels(g, spec, lod, axles):
-    seg = 16 if lod == 0 else 10
+    seg = 16 if lod == 0 else (4 if lod >= 2 else 10)
     r = spec["tire_r"]
     half_w = spec["tire_half_w"]
     for z in axles:
@@ -547,9 +568,10 @@ def _wheels(g, spec, lod, axles):
             g.cylinder((face, spec["axle_y"], z), r * 0.70, 0.012, "Lib_Steel", seg, axis="X")
             g.cylinder((face + sign * 0.010, spec["axle_y"], z), r * 0.22, 0.012, "Lib_SteelDark", max(8, seg // 2), axis="X")
             if lod == 0:
-                for k in range(5):
+                count = int(spec.get("spokes", 5))
+                for k in range(count):
                     # Unity +X rotation swings local +Y toward +Z, so the spoke's long axis is (cos, sin).
-                    theta = math.radians(k * 72.0 + 8.0)
+                    theta = math.radians(k * (360.0 / count) + 8.0)
                     g.box(
                         (
                             face,
@@ -598,13 +620,22 @@ def _bed(g, spec, step, mat, level):
 
 
 def build(g, spec, lod):
-    level = 1 if lod == 0 else 0
-    step = spec["step"] if lod == 0 else spec["step"] * 1.8
+    if lod >= 2:
+        level = 0
+        # Far shell only. LOD0 and LOD1 stay on the envelope that already fit.
+        step = spec["step"] * 6.4
+    elif lod == 1:
+        level = 0
+        step = spec["step"] * 1.8
+    else:
+        level = 1
+        step = spec["step"]
     _shell(g, spec, step, spec["paint"], spec["axles"], level)
-    _cabin(g, spec)
+    if lod < 2:
+        _cabin(g, spec)
+        _seams(g, spec)
+        _handles(g, spec)
     _glass(g, spec)
-    _seams(g, spec)
-    _handles(g, spec)
     _mirrors(g, spec, lod)
     _lamps(g, spec, lod)
     _wheels(g, spec, lod, spec["wheel_axles"])
