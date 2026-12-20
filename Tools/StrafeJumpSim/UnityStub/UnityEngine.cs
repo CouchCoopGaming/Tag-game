@@ -278,4 +278,16 @@ namespace UnityEngine
         public static void DeleteAll() { Ints.Clear(); Floats.Clear(); Strings.Clear(); }
         public static void Save() { }
     }
+
+    /// <summary>
+    /// Unity 6000.3 added this next to System.IO.Compression.CompressionLevel.
+    /// The stub keeps the name so an unqualified use is CS0104, the same error the editor reports.
+    /// </summary>
+    public enum CompressionLevel
+    {
+        None = 0,
+        Fastest = 1,
+        Optimal = 2,
+        SmallestSize = 3
+    }
 }

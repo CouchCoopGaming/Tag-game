@@ -28,6 +28,7 @@ namespace Tag.Art
         public string VerbState { get; private set; }
 
         Transform _hips, _spine, _head;
+        Transform _shoulderL;
         Transform _upperArmL, _upperArmR, _lowerArmL, _lowerArmR;
         Transform _upperLegL, _upperLegR, _lowerLegL, _lowerLegR;
         Transform _footL, _footR;
@@ -40,6 +41,7 @@ namespace Tag.Art
         float _chestPushVel;
         Vector3 _chestLocal;
         Quaternion _hips0, _spine0, _head0;
+        Quaternion _shL0, _shLT;
         Quaternion _uaL0, _uaR0, _laL0, _laR0;
         Quaternion _ulL0, _ulR0, _llL0, _llR0;
         Quaternion _ftL0, _ftR0;
@@ -58,7 +60,9 @@ namespace Tag.Art
         Quaternion _yawBasis;
         bool _yawBasisSet;
         float _slewSp, _slewHp, _slewHd;
+        float _slewShL;
         float _slewUaL, _slewUaR, _slewLaL, _slewLaR;
+        bool _hangShoulder;
         float _slewUlL, _slewUlR, _slewLlL, _slewLlR;
         float _slewFtL, _slewFtR;
         float _landSquashGoal;
@@ -76,6 +80,10 @@ namespace Tag.Art
         float _secondsSinceLand = -1f;
         float _landSampleAge = -1f;
         float _landImpactPending = -1f;
+        bool _landRoll;
+        Quaternion _handL0, _handR0;
+        bool _handBound;
+        float _airPalm;
         bool _hopChain;
         bool _hopChainFrame;
         float _leanCarry;
@@ -106,6 +114,10 @@ namespace Tag.Art
         bool _pushLeft;
         float _jumpPoseAge = -1f;
         bool _jumpDriveLeft;
+        bool _coyoteJump;
+        float _airOff;
+        float _strafeVis;
+        float _strafeVel;
         float _wallJumpPoseAge = -1f;
         bool _wallJumpPosePlant;
         bool _wallJumpHandoff;
@@ -735,6 +747,9 @@ namespace Tag.Art
         float _tellShown = 1f;
         float _padIn = 1f;
         bool _padWas;
+        float _padVyVis;
+        float _latchVis;
+        bool _latchVisOn;
         float _ropeElev;
         bool _ropeHave;
         float _recoilAge = -1f;
@@ -805,6 +820,16 @@ namespace Tag.Art
         float _idlePhase;
         bool _swayIdle;
         float _stepIn;
+        float _cruiseLean;
+        float _cruiseVel;
+        float _slideVisAge;
+        bool _locoSlideOn;
+        bool _locoSlideSet;
+        float _walkPivot;
+        float _walkPivotVel;
+        float _walkPivotSign = 1f;
+        Vector3 _headPos0;
+        bool _headPosSet;
         float _sprintIn = 1f;
         float _prevRunAmt;
         bool _sprintFromTurn;
@@ -1187,6 +1212,8 @@ namespace Tag.Art
         static Mesh _wallJumpDisc;
 
         Quaternion _spineT, _hipsT, _headT;
+        Vector3 _hipsPos0;
+        bool _hipsPosSet;
         Quaternion _uaLT, _uaRT, _laLT, _laRT;
         Quaternion _ulLT, _ulRT, _llLT, _llRT;
         Quaternion _ftLT, _ftRT;
@@ -1487,6 +1514,15 @@ namespace Tag.Art
             float dropDur = (!crouch && (sliding || _dropSlide)) ? VerbPoseClips.SlideBlendSeconds : CrouchPose.BlendSeconds;
             _dropVis = Mathf.MoveTowards(_dropVis, sliding || crouch ? 1f : 0f, dt / dropDur);
             _slidePose = Mathf.MoveTowards(_slidePose, sliding ? 1f : 0f, dt / VerbPoseClips.SlideBlendSeconds);
+            // Visual open only. _dropVis and the ground decel stay on SlideBlendSeconds.
+            if (!_locoSlideSet || sliding != _locoSlideOn)
+            {
+                _locoSlideOn = sliding;
+                _locoSlideSet = true;
+                _slideVisAge = 0f;
+            }
+            else
+                _slideVisAge += dt;
             // A still crouch into a slide eases the guard into the wedge.
             // A crouch walk into a slide eases the low stride into the wedge.
             // A ski into a slide eases the glide into the wedge. Ski speed is unchanged.
@@ -1943,7 +1979,7 @@ namespace Tag.Art
                 }
                 _dropSlide = false;
             }
-            else if (_dropVis <= 0.001f)
+            else if (_dropVis <= 0.001f && _slideVisAge >= Handoff2Feel.SlideSeconds)
                 _dropSlide = false;
             if (sliding || !crouch || speed > 0.35f)
                 _slideToCrouch = 0f;
@@ -2675,7 +2711,10 @@ namespace Tag.Art
             // Run leave: 0 while the slide holds, 1 in the stride. The height still uses hipDrop.
             float slideLeave = 0f;
             if (slideExit)
+            {
                 PoseHandoff.SlideEdge(_dropVis, out slideLeave, out _);
+                slideLeave = 1f - Handoff2Feel.SlideOpen(_slideVisAge, false);
+            }
             _skiBlend = Mathf.MoveTowards(_skiBlend, skiing ? 1f : 0f, dt / 0.22f);
             if (_skiFromWalk && skiing)
                 _skiFromWalkIn = Mathf.MoveTowards(_skiFromWalkIn, 1f, dt / 0.04f);
@@ -3118,6 +3157,7 @@ namespace Tag.Art
             else if (grounded && _landImpactPending >= 0f && BunnyHopPose.Absorb(false, _landSampleAge) > 0.5f)
             {
                 ArmLandSquash(_landImpactPending);
+                _landRoll = HandoffFeel.Rolls(_landImpactPending);
                 _landImpactPending = -1f;
             }
             if (!grounded && _motor != null && _motor.Velocity.y > 1.5f && (_wasGrounded || _prevVy <= 1.5f))
@@ -3685,6 +3725,10 @@ namespace Tag.Art
                 _glideJumpHd = _head.localRotation;
                 _airArmIn = 1f;
             }
+            if (grounded)
+                _airOff = 0f;
+            else if (_airOff < 1f)
+                _airOff += dt;
             bool jumpEdge = !grounded && _motor != null && _motor.Velocity.y > 1.5f && (_wasGrounded || _prevVy <= 1.5f);
             _prevVy = _motor != null ? _motor.Velocity.y : 0f;
             if (grounded || _pushOff <= 0.02f)
@@ -3715,7 +3759,11 @@ namespace Tag.Art
                 _jumpPoseAge = 0f;
                 _jumpPoseCycle = _cycle;
                 _jumpDriveLeft = Mathf.Sin(_cycle) >= 0f;
+                // A ledge leave inside coyote starts on the run. A ground jump does not.
+                _coyoteJump = !_wasGrounded && _airOff > 0.0001f && _airOff <= AirFeel.CoyoteSeconds + 0.001f;
             }
+            else if (grounded)
+                _coyoteJump = false;
             bool launchBody = _motor != null && _motor.LaunchArc && _motor.State == MoveState.Air && !jet && !punching;
             if (launchBody)
             {
@@ -3750,6 +3798,7 @@ namespace Tag.Art
                 _jumpPoseAge = 0f;
                 _jumpPoseCycle = _cycle;
                 _jumpDriveLeft = Mathf.Sin(_cycle) >= 0f;
+                _coyoteJump = false;
             }
             if (_jumpDashSnap && _jumpFromDash && !punching)
             {
@@ -6016,7 +6065,7 @@ namespace Tag.Art
             if (_mantleSnap && mantle)
             {
                 if (_mantleSnapIn < 0.98f)
-                    _mantleSnapIn = Mathf.MoveTowards(_mantleSnapIn, 1f, dt / MantlePose.EnterBlendSeconds);
+                    _mantleSnapIn = Mathf.MoveTowards(_mantleSnapIn, 1f, dt / Handoff2Feel.ClimbSeconds);
             }
             else
                 _mantleSnap = false;
@@ -6104,7 +6153,7 @@ namespace Tag.Art
             if (_mantleExitSnap && (mantleGround || mantleLandHold))
             {
                 if (_mantleExitIn < 0.98f)
-                    _mantleExitIn = Mathf.MoveTowards(_mantleExitIn, 1f, dt / MantlePose.ExitBlendSeconds);
+                    _mantleExitIn = Mathf.MoveTowards(_mantleExitIn, 1f, dt / Handoff2Feel.VaultOutSeconds);
             }
             else
             {
@@ -6505,7 +6554,7 @@ namespace Tag.Art
 
             // Spine / hips lean by state - jet reads clearly in TP
             float mantleU = mantle && _motor != null ? _motor.MantleProgress : 0f;
-            MantlePose.Sample vault = mantle ? MantlePose.At(mantleU, _mantleLeadLeft) : default;
+            MantlePose.Sample vault = mantle ? MantlePose.Cleared(mantleU, _mantleLeadLeft) : default;
             float leanX = lunging || dashing ? Mathf.Lerp(28f, 48f, dashAmt) : jet ? -22f : wallRun ? 22f : climb ? -16f : mantle ? vault.Spine : air ? 18f : breath;
             float leanZ = wallRun ? (_motor != null && _motor.WallLeft ? -WallPose.RunTilt : WallPose.RunTilt) : 0f;
             float idleW = 0f;
@@ -6614,8 +6663,10 @@ namespace Tag.Art
             _hasPlanarVel = true;
             float accelTarget = bodyLean ? GaitBlend.AccelLean(accelFwd) : 0f;
             _accelLean = Mathf.MoveTowards(_accelLean, accelTarget, dt / 0.08f);
+            float cruiseTarget = bodyLean ? LocoFeel.CruiseTarget(speed) : 0f;
+            _cruiseLean = SmoothMotion.Smooth(_cruiseLean, cruiseTarget, ref _cruiseVel, LocoFeel.CruiseSeconds, dt);
             if (bodyLean)
-                leanX += _accelLean;
+                leanX += _accelLean + _cruiseLean;
             _spineT = _spine0 * Quaternion.Euler(leanX, 0f, leanZ);
             _hipsT = _hips0 * Quaternion.Euler(lunging || dashing ? Mathf.Lerp(18f, 28f, dashAmt) : gliding ? Mathf.Lerp(8f, 22f, glideAmt) : bouncing ? 14f : mantle ? vault.Hip : jet ? -10f : climb ? 12f : air ? 8f : 0f, 0f, -leanZ * 0.55f);
             if (bodyLean && Mathf.Abs(_accelLean) > 0.05f)
@@ -6660,9 +6711,10 @@ namespace Tag.Art
                 || speed <= PivotPose.SpeedOff || mantle || climb || wallRun;
             LocomotionPolish.NoteTurn(ref _hardTurnAccum, ref _hardTurnAge, ref _hardTurnPlant, ref _hardTurnSign, yawRate * dt, dt, canTurn, hardBlocked);
             _hardTurnVis = SmoothMotion.Smooth(_hardTurnVis, _hardTurnPlant, ref _hardTurnVisVel, SmoothMotion.ResponsiveSeconds, dt);
-            // The roll eases in with the turn. A hard gate popped the chest at chase distance.
+            // The roll follows the turn rate. A smoothstep gate popped the chest at chase distance.
             float turnAbs = Mathf.Abs(_turnVis);
-            float turnIn = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(turnAbs / 0.55f));
+            float turnIn = Mathf.Clamp01(turnAbs);
+            LocoFeel.NoteWalkPivot(ref _walkPivot, ref _walkPivotVel, ref _walkPivotSign, yawRate, speed, canTurn, dt);
             // Pivot is a bone layer on this slew. The 280 scale and the 0.1s follow stay.
             bool sprintLean = PivotPose.KeepsSprintLean(speed);
             bool pivotGate = canTurn && !sprintLean && !lunging && !gliding && !bouncing && _skiBlend < 0.02f
@@ -7140,13 +7192,14 @@ namespace Tag.Art
             {
                 // Hands on the lip, then the chest comes over. Synced to mantle progress.
                 // Climb, wall run, or air eases in. Mantle time is unchanged.
-                _uaLT = _uaL0 * Quaternion.Euler(vault.ArmPitchL, vault.ArmYawL, armZ);
-                _uaRT = _uaR0 * Quaternion.Euler(vault.ArmPitchR, vault.ArmYawR, -armZ);
+                // The cleared sample is the scanned curve, so the gait roll stays off this pose.
+                _uaLT = _uaL0 * Quaternion.Euler(vault.ArmPitchL, vault.ArmYawL, 0f);
+                _uaRT = _uaR0 * Quaternion.Euler(vault.ArmPitchR, vault.ArmYawR, 0f);
                 _laLT = _laL0 * Quaternion.Euler(vault.ElbowL, 0f, 0f);
                 _laRT = _laR0 * Quaternion.Euler(vault.ElbowR, 0f, 0f);
                 if (_mantleSnap && _mantleSnapIn < 0.98f)
                 {
-                    float intoMantle = PoseHandoff.Ease(_mantleSnapIn);
+                    float intoMantle = Handoff2Feel.ClimbOpen(_mantleSnapIn);
                     _uaLT = Quaternion.Slerp(_mantleUaL, _uaLT, intoMantle);
                     _uaRT = Quaternion.Slerp(_mantleUaR, _uaRT, intoMantle);
                     _laLT = Quaternion.Slerp(_mantleLaL, _laLT, intoMantle);
@@ -7240,7 +7293,7 @@ namespace Tag.Art
                     // The coil is the target the frame the strike arms. The slew is the pull-back.
                     // Timing stays the authored 0.12s windup.
                     _uaRT = _uaR0 * Quaternion.Euler(VerbPoseClips.PunchCockPitch, VerbPoseClips.PunchCockYaw, VerbPoseClips.PunchCockRoll);
-                    _laRT = _laR0 * Quaternion.Euler(VerbPoseClips.PunchCockElbow, 0f, 0f);
+                    _laRT = _laR0 * Quaternion.Euler(VerbPoseClips.PunchCockElbow, VerbPoseClips.PunchFistYaw, 0f);
                     _uaLT = _uaL0 * Quaternion.Euler(VerbPoseClips.PunchGuardPitchCock, VerbPoseClips.PunchGuardYawCock, VerbPoseClips.PunchGuardRoll);
                     _laLT = _laL0 * Quaternion.Euler(VerbPoseClips.PunchGuardElbowCock, 0f, 0f);
                     _hipsT = _hips0 * Quaternion.Euler(VerbPoseClips.PunchHipPitch, VerbPoseClips.PunchCockHipYaw, 0f);
@@ -7646,8 +7699,7 @@ namespace Tag.Art
                 // A sprint into a walk eases on its own, then the walk holds. Other slows still close with the step.
                 float gait = Mathf.Max(gaitW, Mathf.Max(_stopGait, _runVis));
                 float idle = 1f - gait;
-                float amp = Mathf.Lerp(36f, 64f, gait);
-                amp *= BodyLife.ArmPump(speed);
+                BodyLife.ArmPump(speed);
                 float gaitSin = sinRaw;
                 // Idle hang sits slightly forward and out. The outward yaw stays on through the
                 // stride so the hands do not drop into the hips as the walk starts.
@@ -7681,8 +7733,8 @@ namespace Tag.Art
                     armBreath = 0f;
                 else
                     armBreath *= 1f - _idlePoseW;
-                float pitchL = RunArmPitch(-gaitSin, amp) - 12f * idle + armBreath + lookAdd * reachL;
-                float pitchR = RunArmPitch(gaitSin, amp) - 12f * idle + armBreath + lookAdd * reachR;
+                float pitchL = LocoFeel.ArmPitch(-gaitSin, speed) - 12f * idle + armBreath + lookAdd * reachL;
+                float pitchR = LocoFeel.ArmPitch(gaitSin, speed) - 12f * idle + armBreath + lookAdd * reachR;
                 // Stop and the first step. Hands stay forward and out so they do not drift into the hips.
                 float stopBlendF = (!stepping && !air && !sliding && !crouch) ? _stopGait : 0f;
                 float startBlend = (stepping && !air && !_walkFromIdle)
@@ -7729,25 +7781,31 @@ namespace Tag.Art
                     _laLT = Quaternion.Slerp(_laLT, _laL0 * Quaternion.Euler(-12f, 0f, 0f), skateW);
                     _laRT = Quaternion.Slerp(_laRT, _laR0 * Quaternion.Euler(-12f, 0f, 0f), skateW);
                 }
-                if (_dropVis > 0.02f)
+                if (_dropVis > 0.02f || (slideExit && _slideVisAge < Handoff2Feel.SlideSeconds))
                 {
                     // The stride drops into the wedge or the guard. A slide stand-up
                     // brings the arms back with the feet, under the hips.
                     float d = footDrop;
                     // The clip eases the enter. This pull would arrive early and then pop.
-                    if (sliding && _slidePose < 0.98f)
-                        d = 0f;
+                    if (sliding)
+                        d = Handoff2Feel.SlideOpen(_slideVisAge, true);
                     if (_dropSlide)
                     {
                         bool leadLeftArms = sinC >= 0f;
                         VerbPoseClips.SlideArmOffsets(leadLeftArms, out float slidePitchL, out float slideYawL, out float slideElbL, out float slidePitchR, out float slideYawR, out float slideElbR);
+                        float fromYawL = slideYawL;
+                        float fromYawR = slideYawR;
+                        if (leadLeftArms)
+                            fromYawR -= VerbPoseClips.SlideClearArmYaw;
+                        else
+                            fromYawL -= VerbPoseClips.SlideClearArmYaw;
                         float lineL = slidePitchL;
                         float lineR = slidePitchR;
-                        float lineYaw = slideYawL;
+                        float lineYaw = fromYawL;
                         float lineRoll = 0f;
                         float lineElbL = slideElbL;
                         float lineElbR = slideElbR;
-                        float lineYawR = slideYawR;
+                        float lineYawR = fromYawR;
                         if (slideIdleExit)
                         {
                             // Hands leave the slide into the idle hang. They do not pop.
@@ -7755,8 +7813,8 @@ namespace Tag.Art
                             float hang = -12f + breath * 0.55f;
                             lineL = Mathf.Lerp(slidePitchL, hang, up);
                             lineR = Mathf.Lerp(slidePitchR, hang, up);
-                            lineYaw = Mathf.Lerp(slideYawL, 12f, up);
-                            lineYawR = Mathf.Lerp(slideYawR, 12f, up);
+                            lineYaw = Mathf.Lerp(fromYawL, 12f, up);
+                            lineYawR = Mathf.Lerp(fromYawR, 12f, up);
                             lineRoll = Mathf.Lerp(0f, 0f, up);
                             lineElbL = Mathf.Lerp(slideElbL, -10f, up);
                             lineElbR = Mathf.Lerp(slideElbR, -10f, up);
@@ -7767,8 +7825,8 @@ namespace Tag.Art
                             float up = slideLeave;
                             lineL = Mathf.Lerp(slidePitchL, pitchL, up);
                             lineR = Mathf.Lerp(slidePitchR, pitchR, up);
-                            lineYaw = Mathf.Lerp(slideYawL, yL, up);
-                            lineYawR = Mathf.Lerp(slideYawR, yR, up);
+                            lineYaw = Mathf.Lerp(fromYawL, yL, up);
+                            lineYawR = Mathf.Lerp(fromYawR, yR, up);
                             lineRoll = Mathf.Lerp(0f, roll, up);
                             lineElbL = Mathf.Lerp(slideElbL, elbowL, up);
                             lineElbR = Mathf.Lerp(slideElbR, elbowR, up);
@@ -7787,8 +7845,8 @@ namespace Tag.Art
                             float openYR = Mathf.Lerp(openOut, openReachY, Mathf.Clamp01(sinC) * openGait) + openTurn;
                             lineL = Mathf.Lerp(slidePitchL, RunArmPitch(-sinC, openAmp), up);
                             lineR = Mathf.Lerp(slidePitchR, RunArmPitch(sinC, openAmp), up);
-                            lineYaw = Mathf.Lerp(slideYawL, openYL, up);
-                            lineYawR = Mathf.Lerp(slideYawR, openYR, up);
+                            lineYaw = Mathf.Lerp(fromYawL, openYL, up);
+                            lineYawR = Mathf.Lerp(fromYawR, openYR, up);
                             lineRoll = Mathf.Lerp(0f, openRoll, up);
                             lineElbL = Mathf.Lerp(slideElbL, Mathf.Lerp(-6f, -30f, Mathf.Clamp01(sinC) * openGait), up);
                             lineElbR = Mathf.Lerp(slideElbR, Mathf.Lerp(-6f, -30f, Mathf.Clamp01(-sinC) * openGait), up);
@@ -8039,14 +8097,14 @@ namespace Tag.Art
             }
             else if (mantle)
             {
-                // Lead knee drives up, then both feet settle for the land.
-                _ulLT = _ulL0 * Quaternion.Euler(vault.ThighL, 0f, 0f);
-                _ulRT = _ulR0 * Quaternion.Euler(vault.ThighR, 0f, 0f);
+                // Lead knee drives up beside the chest, then both feet settle for the land.
+                _ulLT = _ulL0 * Quaternion.Euler(vault.ThighL, vault.ThighYawL, 0f);
+                _ulRT = _ulR0 * Quaternion.Euler(vault.ThighR, vault.ThighYawR, 0f);
                 _llLT = _llL0 * Quaternion.Euler(vault.KneeL, 0f, 0f);
                 _llRT = _llR0 * Quaternion.Euler(vault.KneeR, 0f, 0f);
                 if (_mantleSnap && _mantleSnapIn < 0.98f)
                 {
-                    float intoMantleLegs = PoseHandoff.Ease(_mantleSnapIn);
+                    float intoMantleLegs = Handoff2Feel.ClimbOpen(_mantleSnapIn);
                     _ulLT = Quaternion.Slerp(_mantleUlL, _ulLT, intoMantleLegs);
                     _ulRT = Quaternion.Slerp(_mantleUlR, _ulRT, intoMantleLegs);
                     _llLT = Quaternion.Slerp(_mantleLlL, _llLT, intoMantleLegs);
@@ -8323,8 +8381,8 @@ namespace Tag.Art
                 if (stepping && footSki < 0.02f && _dropVis < 0.2f)
                 {
                     _stanceSole = true;
-                    _solePitchL = strideLegs.FootL;
-                    _solePitchR = strideLegs.FootR;
+                    _solePitchL = LocoFeel.Sole(_cycle, speed, true);
+                    _solePitchR = LocoFeel.Sole(_cycle, speed, false);
                 }
                 // A strafe or a backpedal shortens the swing. The planted foot keeps
                 // the full step so the sole stays with the ground. The slew is unchanged.
@@ -8409,23 +8467,26 @@ namespace Tag.Art
                     _llLT = Quaternion.Slerp(_llLT, _llL0 * Quaternion.Euler(-(6f + sFrontL * 32f), 0f, 0f), glideW);
                     _llRT = Quaternion.Slerp(_llRT, _llR0 * Quaternion.Euler(-(6f + sFrontR * 32f), 0f, 0f), glideW);
                 }
-                if (_dropVis > 0.02f)
+                if (_dropVis > 0.02f || (slideExit && _slideVisAge < Handoff2Feel.SlideSeconds))
                 {
                     // The stride drops into the pose. On a stand-up the feet come back
                     // under the hips while the chest is still low. The lead foot stays forward.
                     float d = footDrop;
                     // The clip eases the enter. This pull would arrive early and then pop.
-                    if (sliding && _slidePose < 0.98f)
-                        d = 0f;
+                    if (sliding)
+                        d = Handoff2Feel.SlideOpen(_slideVisAge, true);
                     if (_dropSlide)
                     {
                         bool leadLeft = sinC >= 0f;
-                        float wedgeL = leadLeft ? VerbPoseClips.SlideLeadThigh : VerbPoseClips.SlideTrailThigh;
-                        float wedgeR = leadLeft ? VerbPoseClips.SlideTrailThigh : VerbPoseClips.SlideLeadThigh;
-                        float bendL = leadLeft ? VerbPoseClips.SlideLeadKnee : VerbPoseClips.SlideTrailKnee;
-                        float bendR = leadLeft ? VerbPoseClips.SlideTrailKnee : VerbPoseClips.SlideLeadKnee;
-                        float footYawL = leadLeft ? VerbPoseClips.SlideLeadYaw : VerbPoseClips.SlideTrailYaw;
-                        float footYawR = leadLeft ? -VerbPoseClips.SlideTrailYaw : -VerbPoseClips.SlideLeadYaw;
+                        VerbPoseClips.SlideSample held = VerbPoseClips.SlideAt(1f, leadLeft);
+                        float wedgeL = held.ThL;
+                        float wedgeR = held.ThR;
+                        float bendL = held.KnL;
+                        float bendR = held.KnR;
+                        float footYawL = held.YawL;
+                        float footYawR = held.YawR;
+                        float thighRollL = held.ThRollL;
+                        float thighRollR = held.ThRollR;
                         if (slideIdleExit)
                         {
                             // Both feet come under the hips. The trail leg does not pop in.
@@ -8436,6 +8497,8 @@ namespace Tag.Art
                             bendR = Mathf.Lerp(bendR, -10f, up);
                             footYawL = Mathf.Lerp(footYawL, 0f, up);
                             footYawR = Mathf.Lerp(footYawR, 0f, up);
+                            thighRollL = Mathf.Lerp(thighRollL, 0f, up);
+                            thighRollR = Mathf.Lerp(thighRollR, 0f, up);
                         }
                         else if (slideWalkExit)
                         {
@@ -8447,6 +8510,8 @@ namespace Tag.Art
                             bendR = Mathf.Lerp(bendR, kneeR, up);
                             footYawL = Mathf.Lerp(footYawL, 0f, up);
                             footYawR = Mathf.Lerp(footYawR, 0f, up);
+                            thighRollL = Mathf.Lerp(thighRollL, 0f, up);
+                            thighRollR = Mathf.Lerp(thighRollR, 0f, up);
                         }
                         else if (slideSprintExit)
                         {
@@ -8459,10 +8524,12 @@ namespace Tag.Art
                             bendR = Mathf.Lerp(bendR, openLegs.KneeR, up);
                             footYawL = Mathf.Lerp(footYawL, 0f, up);
                             footYawR = Mathf.Lerp(footYawR, 0f, up);
+                            thighRollL = Mathf.Lerp(thighRollL, 0f, up);
+                            thighRollR = Mathf.Lerp(thighRollR, 0f, up);
                         }
-                        float legW = slideExit ? 1f : d;
-                        _ulLT = Quaternion.Slerp(_ulLT, _ulL0 * Quaternion.Euler(wedgeL, footYawL, 0f), legW);
-                        _ulRT = Quaternion.Slerp(_ulRT, _ulR0 * Quaternion.Euler(wedgeR, footYawR, 0f), legW);
+                        float legW = slideExit ? 1f : Handoff2Feel.SlideOpen(_slideVisAge, sliding);
+                        _ulLT = Quaternion.Slerp(_ulLT, _ulL0 * Quaternion.Euler(wedgeL, footYawL, thighRollL), legW);
+                        _ulRT = Quaternion.Slerp(_ulRT, _ulR0 * Quaternion.Euler(wedgeR, footYawR, thighRollR), legW);
                         _llLT = Quaternion.Slerp(_llLT, _llL0 * Quaternion.Euler(bendL, 0f, 0f), legW);
                         _llRT = Quaternion.Slerp(_llRT, _llR0 * Quaternion.Euler(bendR, 0f, 0f), legW);
                     }
@@ -8494,8 +8561,10 @@ namespace Tag.Art
                         // A walk, a run, or a still crouch into a crouch walk writes the low stride now.
                         // A crouch walk into a run leaves the live run. The drop timer stays dt/0.16.
                         float legD = _runFromCrouchWalk ? 0f : ((_crouchWalkFromWalk || _crouchWalkFromSprint || _crouchWalkFromStill) ? 1f : d);
-                        _ulLT = Quaternion.Slerp(_ulLT, _ulL0 * Quaternion.Euler(thighBase + stepL * thighReach - stepR * thighReach * 0.5f, 0f, 0f), legD);
-                        _ulRT = Quaternion.Slerp(_ulRT, _ulR0 * Quaternion.Euler(thighBase + stepR * thighReach - stepL * thighReach * 0.5f, 0f, 0f), legD);
+                        float lowL = LocoFeel.CrouchThigh(sinC, thighBase, thighReach, thighReach * 0.5f);
+                        float lowR = LocoFeel.CrouchThigh(-sinC, thighBase, thighReach, thighReach * 0.5f);
+                        _ulLT = Quaternion.Slerp(_ulLT, _ulL0 * Quaternion.Euler(lowL, 0f, 0f), legD);
+                        _ulRT = Quaternion.Slerp(_ulRT, _ulR0 * Quaternion.Euler(lowR, 0f, 0f), legD);
                         _llLT = Quaternion.Slerp(_llLT, _llL0 * Quaternion.Euler(-(kneeBase + stepL * kneeReach), 0f, 0f), legD);
                         _llRT = Quaternion.Slerp(_llRT, _llR0 * Quaternion.Euler(-(kneeBase + stepR * kneeReach), 0f, 0f), legD);
                     }
@@ -8510,7 +8579,7 @@ namespace Tag.Art
                     }
                 }
                 if (Mathf.Abs(_turnVis) > 0.18f && footSki < 0.35f && !(_sprintFromTurn && _sprintIn < 0.98f)
-                    && _pivotW <= 0.001f && !PivotPose.Engaged(speed, Mathf.Abs(_turnVis)))
+                    && _pivotW <= 0.001f && _walkPivot <= 0.05f && !PivotPose.Engaged(speed, Mathf.Abs(_turnVis)))
                 {
                     // Outside foot plants. Positive turn is to the right, so the left foot stays down.
                     // A walk plants at a medium turn. The old curve stayed soft until the yaw was sharp.
@@ -8530,6 +8599,21 @@ namespace Tag.Art
                     {
                         _ulRT = Quaternion.Slerp(_ulRT, _ulR0 * Quaternion.Euler(6f, 0f, 0f), w);
                         _llRT = Quaternion.Slerp(_llRT, _llR0 * Quaternion.Euler(-4f, 0f, 0f), w);
+                    }
+                }
+                if (_walkPivot > 0.04f && speed <= LocoFeel.Walk + 0.05f && footSki < 0.35f && _pivotW <= 0.001f)
+                {
+                    // Sharp walk turn. The outside foot eases onto the plant. Idle stays on PivotPose.
+                    float w = _walkPivot;
+                    if (_walkPivotSign > 0f)
+                    {
+                        _ulLT = Quaternion.Slerp(_ulLT, _ulL0 * Quaternion.Euler(PivotPose.PlantThigh, 0f, 0f), w);
+                        _llLT = Quaternion.Slerp(_llLT, _llL0 * Quaternion.Euler(PivotPose.PlantKnee, 0f, 0f), w);
+                    }
+                    else
+                    {
+                        _ulRT = Quaternion.Slerp(_ulRT, _ulR0 * Quaternion.Euler(PivotPose.PlantThigh, 0f, 0f), w);
+                        _llRT = Quaternion.Slerp(_llRT, _llR0 * Quaternion.Euler(PivotPose.PlantKnee, 0f, 0f), w);
                     }
                 }
                 if (_skiFromCrouch && !_stillSkiSnap && _skiBlend < 0.98f)
@@ -8742,15 +8826,15 @@ namespace Tag.Art
                 _llRT = Quaternion.Slerp(fromKr, _llRT, intoAttach);
             }
 
-            if (_dropVis > 0.02f && !air && !dashing && !lunging && !jet && !wallRun && !climb && !mantle && !punching)
+            if ((_dropVis > 0.02f || (slideExit && _slideVisAge < Handoff2Feel.SlideSeconds)) && !air && !dashing && !lunging && !jet && !wallRun && !climb && !mantle && !punching)
             {
                 // Chest and hips follow the drop, then rise back into the stride.
                 // A slide stand-up eases the hips so they do not pop flat.
                 // Letting go of a still crouch eases them into the idle breath.
                 float d = (_dropSlide || crouchIdleExit || crouchWalkExit || crouchStandSprint) ? hipDrop : _dropVis;
-                // The clip eases the enter. This pull would arrive early and then pop.
-                if (sliding && _slidePose < 0.98f)
-                    d = 0f;
+                // The same open as the clip. A one-frame pull at the end of the old timer popped the chest.
+                if (sliding)
+                    d = Handoff2Feel.SlideOpen(_slideVisAge, true);
                 // A walk, a run, or a still crouch into a crouch walk writes the guard pitch now. The drop timer stays dt/0.16.
                 if (_crouchWalkFromWalk || _crouchWalkFromSprint || _crouchWalkFromStill)
                     d = 1f;
@@ -9302,7 +9386,7 @@ namespace Tag.Art
                         {
                             // Grace keeps the wall. After it, one ease into the fall. Cling time is unchanged.
                             PoseHandoff.WallGrace(graceLeft, wallContact, _wallDropIn * WallPose.ReleaseBlendSeconds, out _, out intoWallDrop);
-                            ApplyWallFallBlend(intoWallDrop, armZ);
+                            ApplyWallFallBlend(_wallDropIn, armZ);
                         }
                         else
                         {
@@ -10504,12 +10588,15 @@ namespace Tag.Art
                     _ulLT = Quaternion.Slerp(_ulLT, _ulL0 * Quaternion.Euler(stride.ThighL, 0f, 0f), keep);
                     _ulRT = Quaternion.Slerp(_ulRT, _ulR0 * Quaternion.Euler(stride.ThighR, 0f, 0f), keep);
                 }
+                if (plainAbsorb && (_landRoll || speed > 5.5f))
+                    ApplyLandHandoff(armZ, speed);
                 _hardLandWas = crouchHardLand;
                 _softLandWas = crouchSoftLand;
             }
             else
             {
                 _landAbsorbSnap = false;
+                _landRoll = false;
                 _hardLandWas = false;
                 _softLandWas = false;
             }
@@ -10519,6 +10606,19 @@ namespace Tag.Art
             _dartStillWas = air && !jet && !airDashing && !(_airDashArms || _armRecover > 0f)
                 && _diveVis > 0.02f
                 && _input != null && _input.CrouchHeld;
+
+            // Palms follow the brace in the air. A landing keeps that angle, then eases it off with the absorb.
+            if (_handBound && !jumpPoseOn)
+            {
+                bool holding = _landSquash > 0.02f || _landImpactPending >= 0f;
+                float keep = 0f;
+                if (holding)
+                    keep = _landSquash > 0.02f ? HandoffFeel.Release(_landSquash) : 1f;
+                float palm = _airPalm * keep;
+                Quaternion down = Quaternion.Euler(AirFeel.BraceHand, 0f, 0f);
+                _handL.localRotation = Quaternion.Slerp(_handL0, _handL0 * down, palm);
+                _handR.localRotation = Quaternion.Slerp(_handR0, _handR0 * down, palm);
+            }
 
             TrackAimTorso(dt, phase);
             bool grapplePose = GrappleVisual();
@@ -10573,18 +10673,35 @@ namespace Tag.Art
                 if (!fallRoom)
                     _grappleFallHold = false;
                 else
-                    _grappleFallIn = Mathf.MoveTowards(_grappleFallIn, 1f, dt / GrapplePose.ReleaseBlendSeconds);
+                    _grappleFallIn = Mathf.MoveTowards(_grappleFallIn, 1f, dt / Handoff2Feel.ReleaseSeconds);
             }
             GrapplePose.Sample linePose = GrapplePose.ForBody(GrapplePose.Pull(sinC, vyG, lean));
             bool poseGate = !punching && !_skiFromGrapple && !_slideFromGrapple;
-            bool latching = pulling && GrapplePose.LatchWeight(_grapple != null ? _grapple.LatchAge : -1f) > 0.02f;
+            float latchAge = _grapple != null ? _grapple.LatchAge : -1f;
+            bool latchFlash = pulling && latchAge >= 0f && latchAge < GrapplePose.LatchSnapSeconds;
+            if (latchFlash && !_latchVisOn)
+            {
+                _latchVisOn = true;
+                _latchVis = 0f;
+            }
+            if (pulling && _latchVisOn)
+                _latchVis = Mathf.MoveTowards(_latchVis, 1f, dt / Handoff2Feel.LatchSeconds);
+            else if (!pulling)
+            {
+                _latchVisOn = false;
+                _latchVis = 0f;
+            }
+            bool latching = pulling && GrapplePose.LatchWeight(latchAge) > 0.02f;
             _grappleMissOwns = false;
             if (pulling && poseGate)
             {
                 // Hands on the line, chest toward the latch. ReadWeight keeps a taut
                 // rope on that line. PullBlend stays the speed response. No impulse.
+                // The arrive eases in. Latch time on the motor stays 0.07s.
                 float latchW = GrapplePose.LatchWeight(_grapple.LatchAge);
                 float w = GrapplePose.ReadWeight(outward, taut, latchW);
+                if (_latchVisOn)
+                    w *= Handoff2Feel.LatchOpen(_latchVis);
                 _grapplePullW = w;
                 GrapplePose.Sample hung = GrapplePose.Latched(sinC, vyG, lean, _grapple.LatchAge);
                 BlendGrappleSample(hung, armZ, w, true, true);
@@ -10601,10 +10718,10 @@ namespace Tag.Art
                 if (fallRoom)
                 {
                     // The line eases onto the fall beat. The air pose underneath does not share the bones.
-                    GrapplePose.Sample drop = GrapplePose.Release(sinC, vyG, lean, _grappleFallIn);
+                    GrapplePose.Sample drop = GrapplePose.Release(sinC, vyG, lean, Handoff2Feel.ReleaseShown(_grappleFallIn));
                     BlendGrappleSample(drop, armZ, 1f, true, true);
                     if (_ropeHave)
-                        ApplyBodyLine(_ropeElev, 1f - GrapplePose.ReleaseWeight(_grappleFallIn));
+                        ApplyBodyLine(_ropeElev, 1f - Handoff2Feel.ReleaseOpen(_grappleFallIn));
                     _grappleSlew = GrapplePose.ActiveSlew(false, false, false, true);
                 }
                 else
@@ -10740,10 +10857,10 @@ namespace Tag.Art
             else if (_grappleFallHold && poseGate)
             {
                 // The same release curve, after the pull weight has gone. No snap onto the fall.
-                float intoFall = GrapplePose.ReleaseWeight(_grappleFallIn);
+                float intoFall = Handoff2Feel.ReleaseOpen(_grappleFallIn);
                 GrapplePose.Sample drop = intoFall >= 0.999f
                     ? GrapplePose.Fall()
-                    : GrapplePose.Release(sinC, vyG, lean, _grappleFallIn);
+                    : GrapplePose.Release(sinC, vyG, lean, Handoff2Feel.ReleaseShown(_grappleFallIn));
                 BlendGrappleSample(drop, armZ, 1f, true, true);
                 _grappleSlew = GrapplePose.ActiveSlew(false, false, false, true);
             }
@@ -15087,8 +15204,9 @@ namespace Tag.Art
             if (_mantleExitSnap && _mantleExitIn < 0.98f)
             {
                 // The vault eases into the gait, a crouch, or the land absorb.
-                // One smoothstep. A wall climb and a wall-jump push-off keep their poses.
-                PoseHandoff.MantleLand(_mantleExitIn, out _, out float intoMantleGround);
+                // MantleLand stays on this path. The bones use the longer visual window.
+                PoseHandoff.MantleLand(_mantleExitIn, out _, out _);
+                float intoMantleGround = Handoff2Feel.VaultOutOpen(_mantleExitIn);
                 _uaLT = Quaternion.Slerp(_mantleExitUaL, _uaLT, intoMantleGround);
                 _uaRT = Quaternion.Slerp(_mantleExitUaR, _uaRT, intoMantleGround);
                 _laLT = Quaternion.Slerp(_mantleExitLaL, _laLT, intoMantleGround);
@@ -15301,7 +15419,7 @@ namespace Tag.Art
                 float caught = ZipPose.CatchWeight(_zipAge);
                 if (caught < 0.999f)
                     hang = BlendZip(ZipPose.JumpDrop(), hang, caught);
-                float grab = BodyLine.ZipGrab(_zipAge);
+                float grab = Handoff2Feel.ZipGrab(_zipAge);
                 float cable = Mathf.Lerp(JumpPose.FallArmPitch, BodyLine.CablePitch, grab);
                 hang.ArmPitchL = cable;
                 hang.ArmPitchR = cable;
@@ -15329,7 +15447,7 @@ namespace Tag.Art
             {
                 ApplyZipRelease(armZ);
                 _zipRelease += dt;
-                if (_zipRelease >= ZipPose.ReleaseSeconds)
+                if (_zipRelease >= Handoff2Feel.ZipDropSeconds)
                     _zipRelease = -1f;
                 armSlewL = Mathf.Max(armSlewL, SmoothMotion.CycleSlew);
                 armSlewR = Mathf.Max(armSlewR, SmoothMotion.CycleSlew);
@@ -15361,6 +15479,13 @@ namespace Tag.Art
             Slew(ref _spine, _spineT, ref _slewSp, torsoSlew, dt);
             Slew(ref _hips, _hipsT, ref _slewHp, torsoSlew, dt);
             Slew(ref _head, _headT, ref _slewHd, slew, dt);
+            if (_shoulderL != null)
+            {
+                if (!_hangShoulder)
+                    _shLT = _shL0;
+                Slew(ref _shoulderL, _shLT, ref _slewShL, armSlewL, dt);
+                _hangShoulder = false;
+            }
             Slew(ref _upperArmL, _uaLT, ref _slewUaL, armSlewL, dt);
             Slew(ref _upperArmR, _uaRT, ref _slewUaR, armSlewR, dt);
             Slew(ref _lowerArmL, _laLT, ref _slewLaL, armSlewL, dt);
@@ -15383,12 +15508,12 @@ namespace Tag.Art
             float landBob = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(_landSquash));
             if (grounded && _landSquash > 0.02f)
                 bob *= landBob;
-            if (_dropVis > 0.02f && !air && !jet)
+            if ((_dropVis > 0.02f || (_dropSlide && !sliding && _slideVisAge < Handoff2Feel.SlideSeconds)) && !air && !jet)
             {
                 float dropTarget = _dropSlide ? -VerbPoseClips.SlideBodyDrop : -CrouchPose.Drop;
                 if (!_dropSlide && _slidePose > 0.02f)
                     dropTarget = Mathf.Lerp(-CrouchPose.Drop, -VerbPoseClips.SlideBodyDrop, Mathf.SmoothStep(0f, 1f, _slidePose));
-                bob = Mathf.Lerp(bob, dropTarget, (_dropSlide || crouchIdleExit || crouchWalkExit || crouchStandSprint) ? hipDrop : _dropVis);
+                bob = Mathf.Lerp(bob, dropTarget, _dropSlide ? LocoFeel.SlideWeight(_slideVisAge, sliding) : ((crouchIdleExit || crouchWalkExit || crouchStandSprint) ? hipDrop : _dropVis));
             }
             else if (jet) bob = 0.05f + Mathf.Sin(Time.time * 6.5f) * 0.02f;
             if (_landSquash > 0f && !JumpLandTell.Show(JumpLandSolo(), _jumpLandAge))
@@ -15406,7 +15531,9 @@ namespace Tag.Art
             EaseFacing(dt, yawWall, climb, sliding);
             AbsorbPop(dt);
             ApplyChestGap(climb || wallRun);
+            ApplyPelvisDrop(mantle, mantle ? vault.PelvisDrop : 0f);
             ApplyVisualRoot(bob, WallJumpNudge());
+            HoldHead(bob, grounded && !air && !sliding && !climb && !wallRun && !mantle);
             bool secondaryYield = climb || wallRun || mantle || punching || lunging || dashing
                 || _aimTorsoW > 0.35f || _grappleFallHold || _grapplePose > 0.02f;
             ApplySecondaryMotion(dt, secondaryYield, secondaryYield || sliding);
@@ -15508,6 +15635,13 @@ namespace Tag.Art
             float end = WallJumpPose.BeatSeconds + WallJumpPose.EaseSeconds;
             WallJumpPose.Sample air = WallJumpPose.At(end, vy, _wallJumpPosePlant, speed);
             WallJumpPose.Sample pose = LerpWall(push, air, BodyLine.WallArc(_wallJumpPoseAge));
+            float arc = BodyLine.WallArc(_wallJumpPoseAge);
+            pose.ArmPitchL = Mathf.Lerp(push.ArmPitchL, AirFeel.ApexPitch, arc);
+            pose.ArmPitchR = Mathf.Lerp(push.ArmPitchR, AirFeel.ApexPitch, arc);
+            pose.ArmYawL = Mathf.Lerp(push.ArmYawL, AirFeel.ApexYaw, arc);
+            pose.ArmYawR = Mathf.Lerp(push.ArmYawR, -AirFeel.ApexYaw, arc);
+            pose.ElbowL = Mathf.Lerp(push.ElbowL, AirFeel.ApexElbow, arc);
+            pose.ElbowR = Mathf.Lerp(push.ElbowR, AirFeel.ApexElbow, arc);
             _ulLT = _ulL0 * Quaternion.Euler(pose.ThighL, 0f, 0f);
             _ulRT = _ulR0 * Quaternion.Euler(pose.ThighR, 0f, 0f);
             _llLT = _llL0 * Quaternion.Euler(pose.KneeL, 0f, 0f);
@@ -15523,18 +15657,32 @@ namespace Tag.Art
 
         void ApplyWallFallBlend(float toW, float armZ)
         {
-            WallPose.Sample fall = WallPose.Fall();
-            _uaLT = Quaternion.Slerp(_exitUaL, _uaL0 * Quaternion.Euler(fall.ArmPitchL, fall.ArmYawL, armZ), toW);
-            _uaRT = Quaternion.Slerp(_exitUaR, _uaR0 * Quaternion.Euler(fall.ArmPitchR, fall.ArmYawR, -armZ), toW);
-            _laLT = Quaternion.Slerp(_exitLaL, _laL0 * Quaternion.Euler(fall.ElbowL, 0f, 0f), toW);
-            _laRT = Quaternion.Slerp(_exitLaR, _laR0 * Quaternion.Euler(fall.ElbowR, 0f, 0f), toW);
-            _ulLT = Quaternion.Slerp(_exitUlL, _ulL0 * Quaternion.Euler(fall.ThighL, 0f, 0f), toW);
-            _ulRT = Quaternion.Slerp(_exitUlR, _ulR0 * Quaternion.Euler(fall.ThighR, 0f, 0f), toW);
-            _llLT = Quaternion.Slerp(_exitLlL, _llL0 * Quaternion.Euler(fall.KneeL, 0f, 0f), toW);
-            _llRT = Quaternion.Slerp(_exitLlR, _llR0 * Quaternion.Euler(fall.KneeR, 0f, 0f), toW);
-            _spineT = Quaternion.Slerp(_exitSpine, _spine0 * Quaternion.Euler(fall.Spine, 0f, fall.LeanZ), toW);
-            _hipsT = Quaternion.Slerp(_exitHips, _hips0 * Quaternion.Euler(fall.Hip, 0f, -fall.LeanZ * WallPose.HipRollShare), toW);
-            _headT = Quaternion.Slerp(_exitHead, _head0 * Quaternion.Euler(fall.Head, 0f, -fall.LeanZ * WallPose.HeadRollShare), toW);
+            float vy = _motor != null ? _motor.Velocity.y : 0f;
+            float speed = _motor != null ? _motor.HorizontalSpeed : 0f;
+            JumpPose.Sample air = JumpPose.At(vy, 0.4f, true);
+            LocomotionPolish.AirPhase(ref air.ThighL, ref air.ThighR, ref air.KneeL, ref air.KneeR, ref air.ArmPitchL, ref air.ArmPitchR, ref air.Spine, vy, false);
+            AirFeel.BalanceArms(ref air, speed, vy, 0.4f);
+            AirFeel.Brace(ref air, vy);
+            float head = AirFeel.HeadPitch(vy);
+            float brace = AirFeel.Brace01(vy);
+            float legOut = AirFeel.BraceLegYaw * brace;
+            float showThighL = Mathf.Lerp(air.ThighL, AirFeel.BraceShowThigh, brace);
+            float showThighR = Mathf.Lerp(air.ThighR, AirFeel.BraceShowThigh, brace);
+            float showHip = Mathf.Lerp(air.Hip, AirFeel.BraceShowHip, brace);
+            float roll = AirFeel.BraceArmRoll * brace;
+            float yawL = Mathf.Lerp(air.ArmYawL, 0f, brace);
+            float yawR = Mathf.Lerp(air.ArmYawR, 0f, brace);
+            _uaLT = Quaternion.Slerp(_exitUaL, _uaL0 * Quaternion.Euler(air.ArmPitchL, yawL, armZ - roll), toW);
+            _uaRT = Quaternion.Slerp(_exitUaR, _uaR0 * Quaternion.Euler(air.ArmPitchR, -yawR, -armZ + roll), toW);
+            _laLT = Quaternion.Slerp(_exitLaL, _laL0 * Quaternion.Euler(air.ElbowL, 0f, 0f), toW);
+            _laRT = Quaternion.Slerp(_exitLaR, _laR0 * Quaternion.Euler(air.ElbowR, 0f, 0f), toW);
+            _ulLT = Quaternion.Slerp(_exitUlL, _ulL0 * Quaternion.Euler(showThighL, -legOut, 0f), toW);
+            _ulRT = Quaternion.Slerp(_exitUlR, _ulR0 * Quaternion.Euler(showThighR, legOut, 0f), toW);
+            _llLT = Quaternion.Slerp(_exitLlL, _llL0 * Quaternion.Euler(air.KneeL, 0f, 0f), toW);
+            _llRT = Quaternion.Slerp(_exitLlR, _llR0 * Quaternion.Euler(air.KneeR, 0f, 0f), toW);
+            _spineT = Quaternion.Slerp(_exitSpine, _spine0 * Quaternion.Euler(air.Spine, 0f, 0f), toW);
+            _hipsT = Quaternion.Slerp(_exitHips, _hips0 * Quaternion.Euler(showHip, 0f, 0f), toW);
+            _headT = Quaternion.Slerp(_exitHead, _head0 * Quaternion.Euler(head, 0f, 0f), toW);
         }
 
         void BlendWallJumpStride(float armZ)
@@ -15808,11 +15956,11 @@ namespace Tag.Art
         void ApplyBodyLine(float elev, float weight)
         {
             if (weight <= 0.001f) return;
-            float shared = HangMotion.RopeSpine(elev);
-            float pose = GrapplePose.PullHip + GrapplePose.PullSpine + shared;
-            float fix = BodyLine.LineFix(pose, elev) * weight;
-            _spineT = _spineT * Quaternion.Euler(shared * weight + fix * 0.55f, 0f, 0f);
-            _hipsT = _hipsT * Quaternion.Euler(fix * 0.45f, 0f, 0f);
+            // ForBody parks the trunk on the joint. Pitch that neutral hang up to
+            // the rope. A level rope adds no fold, so the hip-spine cuff stays the rig.
+            float pitch = elev * weight;
+            _spineT = _spineT * Quaternion.Euler(pitch * 0.55f, 0f, 0f);
+            _hipsT = _hipsT * Quaternion.Euler(pitch * 0.45f, 0f, 0f);
         }
 
         /// <summary>
@@ -15825,8 +15973,8 @@ namespace Tag.Art
         {
             if (weight <= 0.001f) return;
             pose = GrapplePose.ForBody(pose);
-            Quaternion uaL = _uaL0 * Quaternion.Euler(pose.ArmPitchL, pose.ArmYawL, armZ);
-            Quaternion uaR = _uaR0 * Quaternion.Euler(pose.ArmPitchR, pose.ArmYawR, -armZ);
+            Quaternion uaL = _uaL0 * Quaternion.Euler(pose.ArmPitchL, pose.ArmYawL, GrapplePose.HangRollL);
+            Quaternion uaR = _uaR0 * Quaternion.Euler(pose.ArmPitchR, pose.ArmYawR, 0f);
             Quaternion laL = _laL0 * Quaternion.Euler(pose.ElbowL, 0f, 0f);
             Quaternion laR = _laR0 * Quaternion.Euler(pose.ElbowR, 0f, 0f);
             // Chest, head, and hip yaw yield to AimTorso so the turns do not stack.
@@ -15836,8 +15984,15 @@ namespace Tag.Art
             if (!legs)
                 spineYaw = UpperBody.AimTwist(spineYaw);
             Quaternion spine = _spine0 * Quaternion.Euler(pose.Spine, spineYaw, 0f);
-            Quaternion hips = _hips0 * Quaternion.Euler(pose.Hip, pose.HipYaw * yawKeep, 0f);
+            // HangLean rolls the hips away from the left hand. Spine roll crosses the cuff.
+            Quaternion hips = _hips0 * Quaternion.Euler(pose.Hip, pose.HipYaw * yawKeep, GrapplePose.HangLean);
             Quaternion head = _head0 * Quaternion.Euler(pose.Head, pose.HeadYaw * yawKeep, 0f);
+            if (_shoulderL != null)
+            {
+                Quaternion sh = _shL0 * Quaternion.Euler(0f, GrapplePose.HangShoulder, 0f);
+                _shLT = weight >= 0.999f ? sh : Quaternion.Slerp(_shL0, sh, weight);
+                _hangShoulder = true;
+            }
             if (weight >= 0.999f)
             {
                 _uaLT = uaL;
@@ -16073,17 +16228,29 @@ namespace Tag.Art
             Quaternion idleUlR = gaitUlR * Quaternion.Euler(idle.ThighR, 0f, 0f);
             Quaternion idleLlL = gaitLlL * Quaternion.Euler(idle.KneeL, 0f, 0f);
             Quaternion idleLlR = gaitLlR * Quaternion.Euler(idle.KneeR, 0f, 0f);
-            _hipsT = Quaternion.Slerp(plantHips, idleHips, idleW);
-            _spineT = Quaternion.Slerp(plantSpine, idleSpine, idleW);
-            _headT = Quaternion.Slerp(plantHead, idleHead, idleW);
-            _uaLT = Quaternion.Slerp(plantUaL, idleUaL, idleW);
-            _uaRT = Quaternion.Slerp(plantUaR, idleUaR, idleW);
-            _laLT = Quaternion.Slerp(plantLaL, idleLaL, idleW);
-            _laRT = Quaternion.Slerp(plantLaR, idleLaR, idleW);
-            _ulLT = Quaternion.Slerp(plantUlL, idleUlL, idleW);
-            _ulRT = Quaternion.Slerp(plantUlR, idleUlR, idleW);
-            _llLT = Quaternion.Slerp(plantLlL, idleLlL, idleW);
-            _llRT = Quaternion.Slerp(plantLlR, idleLlR, idleW);
+            float open = LocoFeel.StopOpen(_stopPlantAge);
+            Quaternion hips = Quaternion.Slerp(plantHips, idleHips, idleW);
+            Quaternion spine = Quaternion.Slerp(plantSpine, idleSpine, idleW);
+            Quaternion head = Quaternion.Slerp(plantHead, idleHead, idleW);
+            Quaternion uaL = Quaternion.Slerp(plantUaL, idleUaL, idleW);
+            Quaternion uaR = Quaternion.Slerp(plantUaR, idleUaR, idleW);
+            Quaternion laL = Quaternion.Slerp(plantLaL, idleLaL, idleW);
+            Quaternion laR = Quaternion.Slerp(plantLaR, idleLaR, idleW);
+            Quaternion ulL = Quaternion.Slerp(plantUlL, idleUlL, idleW);
+            Quaternion ulR = Quaternion.Slerp(plantUlR, idleUlR, idleW);
+            Quaternion llL = Quaternion.Slerp(plantLlL, idleLlL, idleW);
+            Quaternion llR = Quaternion.Slerp(plantLlR, idleLlR, idleW);
+            _hipsT = Quaternion.Slerp(gaitHips, hips, open);
+            _spineT = Quaternion.Slerp(gaitSpine, spine, open);
+            _headT = Quaternion.Slerp(gaitHead, head, open);
+            _uaLT = Quaternion.Slerp(gaitUaL, uaL, open);
+            _uaRT = Quaternion.Slerp(gaitUaR, uaR, open);
+            _laLT = Quaternion.Slerp(gaitLaL, laL, open);
+            _laRT = Quaternion.Slerp(gaitLaR, laR, open);
+            _ulLT = Quaternion.Slerp(gaitUlL, ulL, open);
+            _ulRT = Quaternion.Slerp(gaitUlR, ulR, open);
+            _llLT = Quaternion.Slerp(gaitLlL, llL, open);
+            _llRT = Quaternion.Slerp(gaitLlR, llR, open);
         }
 
         /// <summary>
@@ -16106,7 +16273,7 @@ namespace Tag.Art
             _spineT = Quaternion.Slerp(_spineT, _spineT * Quaternion.Euler(pose.ChestPitch, 0f, pose.ChestRoll), w);
             _headT = Quaternion.Slerp(_headT, _headT * Quaternion.Euler(pose.HeadPitch, 0f, -pose.ChestRoll), w);
             bool isIt = _itBody != null && _itBody.IsIt;
-            float look = BodyLife.LookYawAt(_idleLook);
+            float look = LocoFeel.IdleLook(_idleLook);
             float chest = BodyLife.PostureChest(isIt);
             _headT = Quaternion.Slerp(_headT, _headT * Quaternion.Euler(0f, look, 0f), w);
             _spineT = Quaternion.Slerp(_spineT, _spineT * Quaternion.Euler(chest, 0f, 0f), w);
@@ -16656,12 +16823,20 @@ namespace Tag.Art
         {
             float vy = _motor != null ? _motor.Velocity.y : 0f;
             bool arc = _motor != null && _motor.LaunchArc;
-            if (arc && !_padWas) _padIn = 0f;
+            if (arc && !_padWas)
+            {
+                _padIn = 0f;
+                _padVyVis = vy;
+            }
+            else if (arc)
+                _padVyVis = Mathf.MoveTowards(_padVyVis, vy, Handoff2Feel.PadVyStep);
+            else
+                _padVyVis = vy;
             _padWas = arc;
-            float open = BodyLine.PadOpen(_padIn);
+            float open = Handoff2Feel.PadOpen(_padIn);
             if (arc && Time.deltaTime > 0f) _padIn += Time.deltaTime;
-            LaunchPose.Sample pose = LaunchPose.At(vy);
-            float fallOpen = LaunchPose.OpenAmount(vy);
+            LaunchPose.Sample pose = LaunchPose.At(_padVyVis);
+            float fallOpen = LaunchPose.OpenAmount(_padVyVis);
             pose.ArmPitchL = Mathf.Lerp(0f, pose.ArmPitchL, open);
             pose.ArmPitchR = Mathf.Lerp(0f, pose.ArmPitchR, open);
             pose.ArmYawL = Mathf.Lerp(8f, pose.ArmYawL, open);
@@ -16710,11 +16885,11 @@ namespace Tag.Art
 
         void ApplyZipRelease(float armZ)
         {
-            BodyLine.ZipWeights(_zipRelease, out float hangW, out float releaseW, out float airW);
+            // Linear from the cable onto the air pose already written. The accent let-go is the pop.
+            float drop = Handoff2Feel.ZipDrop(_zipRelease);
             ZipPose.Sample hang = ZipPose.Hang();
             hang.ArmPitchL = BodyLine.CablePitch;
             hang.ArmPitchR = BodyLine.CablePitch;
-            ZipPose.Sample let = ZipPose.Release();
             Quaternion hangUaL = _uaL0 * Quaternion.Euler(hang.ArmPitchL, hang.ArmYawL, armZ);
             Quaternion hangUaR = _uaR0 * Quaternion.Euler(hang.ArmPitchR, hang.ArmYawR, -armZ);
             Quaternion hangLaL = _laL0 * Quaternion.Euler(hang.ElbowL, 0f, 0f);
@@ -16726,28 +16901,48 @@ namespace Tag.Art
             Quaternion hangSp = _spine0 * Quaternion.Euler(hang.Spine, 0f, hang.LeanZ);
             Quaternion hangHp = _hips0 * Quaternion.Euler(hang.Hip, 0f, 0f);
             Quaternion hangHd = _head0 * Quaternion.Euler(hang.Head, 0f, 0f);
-            Quaternion letUaL = _uaL0 * Quaternion.Euler(let.ArmPitchL, let.ArmYawL, armZ);
-            Quaternion letUaR = _uaR0 * Quaternion.Euler(let.ArmPitchR, let.ArmYawR, -armZ);
-            Quaternion letLaL = _laL0 * Quaternion.Euler(let.ElbowL, 0f, 0f);
-            Quaternion letLaR = _laR0 * Quaternion.Euler(let.ElbowR, 0f, 0f);
-            Quaternion letUlL = _ulL0 * Quaternion.Euler(let.ThighL, 0f, 0f);
-            Quaternion letUlR = _ulR0 * Quaternion.Euler(let.ThighR, 0f, 0f);
-            Quaternion letLlL = _llL0 * Quaternion.Euler(let.KneeL, 0f, 0f);
-            Quaternion letLlR = _llR0 * Quaternion.Euler(let.KneeR, 0f, 0f);
-            Quaternion letSp = _spine0 * Quaternion.Euler(let.Spine, 0f, let.LeanZ);
-            Quaternion letHp = _hips0 * Quaternion.Euler(let.Hip, 0f, 0f);
-            Quaternion letHd = _head0 * Quaternion.Euler(let.Head, 0f, 0f);
-            _uaLT = Blend3(hangUaL, letUaL, _uaLT, hangW, releaseW, airW);
-            _uaRT = Blend3(hangUaR, letUaR, _uaRT, hangW, releaseW, airW);
-            _laLT = Blend3(hangLaL, letLaL, _laLT, hangW, releaseW, airW);
-            _laRT = Blend3(hangLaR, letLaR, _laRT, hangW, releaseW, airW);
-            _ulLT = Blend3(hangUlL, letUlL, _ulLT, hangW, releaseW, airW);
-            _ulRT = Blend3(hangUlR, letUlR, _ulRT, hangW, releaseW, airW);
-            _llLT = Blend3(hangLlL, letLlL, _llLT, hangW, releaseW, airW);
-            _llRT = Blend3(hangLlR, letLlR, _llRT, hangW, releaseW, airW);
-            _spineT = Blend3(hangSp, letSp, _spineT, hangW, releaseW, airW);
-            _hipsT = Blend3(hangHp, letHp, _hipsT, hangW, releaseW, airW);
-            _headT = Blend3(hangHd, letHd, _headT, hangW, releaseW, airW);
+            _uaLT = Quaternion.Slerp(hangUaL, _uaLT, drop);
+            _uaRT = Quaternion.Slerp(hangUaR, _uaRT, drop);
+            _laLT = Quaternion.Slerp(hangLaL, _laLT, drop);
+            _laRT = Quaternion.Slerp(hangLaR, _laRT, drop);
+            _ulLT = Quaternion.Slerp(hangUlL, _ulLT, drop);
+            _ulRT = Quaternion.Slerp(hangUlR, _ulRT, drop);
+            _llLT = Quaternion.Slerp(hangLlL, _llLT, drop);
+            _llRT = Quaternion.Slerp(hangLlR, _llRT, drop);
+            _spineT = Quaternion.Slerp(hangSp, _spineT, drop);
+            _hipsT = Quaternion.Slerp(hangHp, _hipsT, drop);
+            _headT = Quaternion.Slerp(hangHd, _headT, drop);
+        }
+
+        /// <summary>
+        /// A sprint landing eases the hips out of the absorb. A fast impact rolls, then the run returns.
+        /// Squash time is unchanged. The roll gate is 65% of terminal.
+        /// </summary>
+        void ApplyLandHandoff(float armZ, float speed)
+        {
+            float u = 1f - Mathf.Clamp01(_landSquash);
+            if (_landRoll)
+            {
+                float w = HandoffFeel.RollWeight(u);
+                HandoffFeel.RollAdd add = HandoffFeel.RollClear(u);
+                _ulLT = Quaternion.Slerp(_ulLT * Quaternion.Euler(0f, add.YawL, 0f), _ulL0 * Quaternion.Euler(HandoffFeel.RollThigh, add.YawL, 0f), w);
+                _ulRT = Quaternion.Slerp(_ulRT * Quaternion.Euler(0f, add.YawR, 0f), _ulR0 * Quaternion.Euler(HandoffFeel.RollThigh - 18f, add.YawR, 0f), w);
+                _llLT = Quaternion.Slerp(_llLT, _llL0 * Quaternion.Euler(HandoffFeel.RollKnee, 0f, 0f), w);
+                _llRT = Quaternion.Slerp(_llRT, _llR0 * Quaternion.Euler(HandoffFeel.RollKnee + 20f, 0f, 0f), w);
+                _hipsT = Quaternion.Slerp(_hipsT * Quaternion.Euler(add.Hip, 0f, 0f), _hips0 * Quaternion.Euler(HandoffFeel.RollHip + add.Hip, 0f, 0f), w);
+                _spineT = Quaternion.Slerp(_spineT * Quaternion.Euler(add.Spine, 0f, 0f), _spine0 * Quaternion.Euler(HandoffFeel.RollSpine + add.Spine, 0f, 22f * w), w);
+                _headT = Quaternion.Slerp(_headT * Quaternion.Euler(add.Head, 0f, 0f), _head0 * Quaternion.Euler(HandoffFeel.RollHead + add.Head, 0f, 0f), w);
+                _uaLT = Quaternion.Slerp(_uaLT * Quaternion.Euler(add.ArmL, add.ArmYawL, 0f), _uaL0 * Quaternion.Euler(HandoffFeel.RollArm + add.ArmL, 18f + add.ArmYawL, armZ), w);
+                _uaRT = Quaternion.Slerp(_uaRT * Quaternion.Euler(add.ArmR, add.ArmYawR, 0f), _uaR0 * Quaternion.Euler(HandoffFeel.RollArm + add.ArmR, -18f + add.ArmYawR, -armZ), w);
+                _laLT = Quaternion.Slerp(_laLT * Quaternion.Euler(add.ElbL, 0f, 0f), _laL0 * Quaternion.Euler(HandoffFeel.RollElbow + add.ElbL, 0f, 0f), w);
+                _laRT = Quaternion.Slerp(_laRT * Quaternion.Euler(add.ElbR, 0f, 0f), _laR0 * Quaternion.Euler(HandoffFeel.RollElbow + 16f + add.ElbR, 0f, 0f), w);
+                if (_landSquash <= 0.02f) _landRoll = false;
+                return;
+            }
+            if (speed <= 5.5f) return;
+            float rel = HandoffFeel.Release(_landSquash);
+            _hipsT = Quaternion.Slerp(_hips0 * Quaternion.Euler(HandoffFeel.RunHip, 0f, 0f), _hipsT, rel);
+            _spineT = Quaternion.Slerp(_spine0 * Quaternion.Euler(HandoffFeel.RunSpine, 0f, 0f), _spineT, rel);
         }
 
         /// <summary>
@@ -16760,26 +16955,58 @@ namespace Tag.Art
             float cycle = _hopChain ? _cycle : (_jumpPoseAge <= JumpPose.StrideBlendSeconds ? _jumpPoseCycle : _cycle);
             float sinC = Mathf.Sin(cycle);
             float vy = _motor != null ? _motor.Velocity.y : 0f;
-            // A captured walk, sprint, or idle eases in from that pose. Mixed would open at the 0.62 stride lead.
-            // A hop keeps its own takeoff. Jump height is unchanged.
-            bool gaitJump = !_hopChain && HasGaitJumpCapture();
-            JumpPose.Sample pose = gaitJump
-                ? JumpPose.At(vy, _jumpPoseAge, _jumpDriveLeft)
-                : JumpPose.Mixed(vy, _jumpPoseAge, _jumpDriveLeft, speed, sinC, cycle);
-            LocomotionPolish.AirPhase(ref pose.ThighL, ref pose.ThighR, ref pose.KneeL, ref pose.KneeR, ref pose.ArmPitchL, ref pose.ArmPitchR, ref pose.Spine, vy, _hopChain);
-            _ulLT = _ulL0 * Quaternion.Euler(pose.ThighL, 0f, 0f);
-            _ulRT = _ulR0 * Quaternion.Euler(pose.ThighR, 0f, 0f);
+            // The press frame already shows the push. A coyote jump leaves the run.
+            // A hop keeps the fall it came from. Jump height is unchanged.
+            bool gaitJump = !_hopChain && !_coyoteJump && HasGaitJumpCapture();
+            JumpPose.Sample beat = JumpPose.At(vy, _jumpPoseAge, _jumpDriveLeft);
+            LocomotionPolish.AirPhase(ref beat.ThighL, ref beat.ThighR, ref beat.KneeL, ref beat.KneeR, ref beat.ArmPitchL, ref beat.ArmPitchR, ref beat.Spine, vy, _hopChain);
+            AirFeel.BalanceArms(ref beat, speed, vy, _jumpPoseAge);
+            AirFeel.ScaleTuck(ref beat, speed, vy, _jumpPoseAge);
+            if (_hopChain)
+                AirFeel.HopCycle(ref beat, cycle, 1f);
+            else
+                AirFeel.Brace(ref beat, vy);
+            JumpPose.Sample pose = beat;
+            if (_coyoteJump)
+            {
+                JumpPose.Sample stride = JumpPose.Stride(speed, sinC, cycle);
+                pose = AirFeel.Blend(stride, beat, AirFeel.CoyoteOpen(_jumpPoseAge));
+            }
+            else if (!_hopChain && !gaitJump)
+            {
+                JumpPose.Sample stride = JumpPose.Stride(speed, sinC, cycle);
+                pose = AirFeel.Blend(stride, beat, AirFeel.PushOpen(_jumpPoseAge));
+            }
+            float brace = AirFeel.Brace01(vy);
+            float legOut = AirFeel.BraceLegYaw * brace;
+            float showThighL = Mathf.Lerp(pose.ThighL, AirFeel.BraceShowThigh, brace);
+            float showThighR = Mathf.Lerp(pose.ThighR, AirFeel.BraceShowThigh, brace);
+            float showHip = Mathf.Lerp(pose.Hip, AirFeel.BraceShowHip, brace);
+            float roll = AirFeel.BraceArmRoll * brace;
+            float yawL = Mathf.Lerp(pose.ArmYawL, 0f, brace);
+            float yawR = Mathf.Lerp(pose.ArmYawR, 0f, brace);
+            _ulLT = _ulL0 * Quaternion.Euler(showThighL, -legOut, 0f);
+            _ulRT = _ulR0 * Quaternion.Euler(showThighR, legOut, 0f);
             _llLT = _llL0 * Quaternion.Euler(pose.KneeL, 0f, 0f);
             _llRT = _llR0 * Quaternion.Euler(pose.KneeR, 0f, 0f);
-            _uaLT = _uaL0 * Quaternion.Euler(pose.ArmPitchL, pose.ArmYawL, armZ);
-            _uaRT = _uaR0 * Quaternion.Euler(pose.ArmPitchR, -pose.ArmYawR, -armZ);
+            _uaLT = _uaL0 * Quaternion.Euler(pose.ArmPitchL, yawL, armZ - roll);
+            _uaRT = _uaR0 * Quaternion.Euler(pose.ArmPitchR, -yawR, -armZ + roll);
             _laLT = _laL0 * Quaternion.Euler(pose.ElbowL, 0f, 0f);
             _laRT = _laR0 * Quaternion.Euler(pose.ElbowR, 0f, 0f);
             _spineT = _spine0 * Quaternion.Euler(pose.Spine, 0f, 0f);
-            _hipsT = _hips0 * Quaternion.Euler(pose.Hip, 0f, 0f);
+            _hipsT = _hips0 * Quaternion.Euler(showHip, 0f, 0f);
+            float head = AirFeel.HeadPitch(vy);
+            _headT = Quaternion.Slerp(_head0, _head0 * Quaternion.Euler(head, 0f, 0f), AirFeel.Brace01(vy));
+            if (_handBound)
+            {
+                float palm = AirFeel.Brace01(vy);
+                _airPalm = palm;
+                _handL.localRotation = Quaternion.Slerp(_handL0, _handL0 * Quaternion.Euler(AirFeel.BraceHand, 0f, 0f), palm);
+                _handR.localRotation = Quaternion.Slerp(_handR0, _handR0 * Quaternion.Euler(AirFeel.BraceHand, 0f, 0f), palm);
+            }
             if (gaitJump)
                 BlendGaitJumpCapture();
-            else if (_hopChain && _hopTakeoffFrom && _jumpPoseAge >= 0f && _jumpPoseAge <= PoseHandoff.HopTakeoffSeconds)
+            else if (_hopChain && _hopTakeoffFrom && _jumpPoseAge >= 0f && _jumpPoseAge <= AirFeel.HopSeconds)
                 BlendHopTakeoff(_jumpPoseAge);
             else if (!_hopChain)
                 _hopTakeoffFrom = false;
@@ -16787,7 +17014,7 @@ namespace Tag.Art
 
         bool HasGaitJumpCapture()
         {
-            if (_jumpPoseAge < 0f || _jumpPoseAge > PoseHandoff.GaitJumpSeconds) return false;
+            if (_jumpPoseAge < 0f || _jumpPoseAge > JumpPose.TakeoffSeconds) return false;
             if (_jumpFromWalk && _walkJumpFull) return true;
             if (_airFromStride && _strideAirFull && !_jumpFromWalk) return true;
             if (_airFromIdle && _idleAirFull && !_jumpFromWalk && !_airFromStride) return true;
@@ -16795,12 +17022,13 @@ namespace Tag.Art
         }
 
         /// <summary>
-        /// Age 0 keeps the captured gait or idle. The jump beat wins.
-        /// The 0.62 stride lead stays off this edge. Jump height is unchanged.
+        /// The press frame is already part of the push. The captured gait eases out.
+        /// Jump height is unchanged.
         /// </summary>
         void BlendGaitJumpCapture()
         {
-            PoseHandoff.GaitJump(_jumpPoseAge, out _, out float jumpW);
+            PoseHandoff.GaitJump(_jumpPoseAge, out _, out _);
+            float jumpW = AirFeel.PushOpen(_jumpPoseAge);
             Quaternion uaL, uaR, laL, laR, ulL, ulR, llL, llR, sp, hp, hd;
             if (_jumpFromWalk && _walkJumpFull)
             {
@@ -16859,7 +17087,8 @@ namespace Tag.Art
         /// </summary>
         void BlendHopTakeoff(float age)
         {
-            PoseHandoff.HopTakeoff(age, out _, out float takeW);
+            PoseHandoff.HopTakeoff(age, out _, out _);
+            float takeW = AirFeel.HopOpen(age);
             _uaLT = Quaternion.Slerp(_hopUaL, _uaLT, takeW);
             _uaRT = Quaternion.Slerp(_hopUaR, _uaRT, takeW);
             _laLT = Quaternion.Slerp(_hopLaL, _laLT, takeW);
@@ -16910,67 +17139,69 @@ namespace Tag.Art
                 BlendLeanVerb(armZ, speed);
                 return;
             }
-            if (!jumpBase || _motor == null) return;
-            Vector2 move = _input != null ? _input.Move : Vector2.zero;
-            float side = AirStrafeLeanPose.Side(move.x);
-            if (side == 0f) return;
-
-            Transform basis = _motor.cam != null ? _motor.cam : _motor.transform;
-            Vector3 wish = WishAccel.CameraWish(basis, move);
-            Vector3 hv = WishAccel.Horizontal(_motor.Velocity);
-            MovementConfig cfg = _motor.cfg;
-            float airAccel = cfg != null ? cfg.airAccel : 30f;
-            float bonus = cfg != null ? cfg.airStrafeBonus : 1.35f;
-            float crouchSpeed = cfg != null ? cfg.crouchSpeed : 3.68f;
-            float sprintSpeed = cfg != null ? cfg.sprintSpeed : 13.8f;
-            float walkSpeed = cfg != null ? cfg.walkSpeed : 6.9f;
-            bool crouchHeld = _input != null && _input.CrouchHeld;
-            bool sprintHeld = _input != null && _input.SprintHeld;
-            float wishSpeed = KinematicStep.GaitCap(crouchHeld, sprintHeld, move.y, crouchSpeed, sprintSpeed, walkSpeed);
-            float accel = airAccel;
-            if (move.x != 0f && Mathf.Abs(move.y) < AirStrafeLeanPose.SideGate)
-                accel *= bonus;
-            const float step = 1f / 60f;
-            bool adds = AirStrafeLeanPose.AddsSpeed(hv, wish, wishSpeed, accel, step);
-            float vy = _motor.Velocity.y;
-            float fall = AirStrafeLeanPose.FallBlend(vy, _jumpPoseAge);
-            float w = BunnyHopPose.LeanHand(_leanCarry, fall, _hopChain);
-            if (w <= 0.001f) return;
-            if (!adds && !_hopChain) return;
-            _airStrafeLean = w;
-            _leanCarry = w;
-            _leanSide = side;
-
-            bool hopTakeoff = _hopChain && _hopTakeoffFrom && _jumpPoseAge >= 0f && _jumpPoseAge <= PoseHandoff.HopTakeoffSeconds;
-            if (hopTakeoff)
+            if (!jumpBase || _motor == null)
             {
-                // BlendHopTakeoff already owns the bones. The capture has the bank.
-                // Add it back only as the takeoff wins, so the two curves do not stack.
-                PoseHandoff.HopTakeoff(_jumpPoseAge, out _, out float takeW);
-                AirStrafeLeanPose.Sample held = AirStrafeLeanPose.At(side);
-                float back = w * takeW;
-                _spineT = _spineT * Quaternion.Euler(0f, 0f, held.Roll * back);
-                _hipsT = _hipsT * Quaternion.Euler(0f, 0f, held.HipRoll * back);
-                _headT = _headT * Quaternion.Euler(0f, 0f, held.HeadRoll * back);
-                _uaLT = _uaLT * Quaternion.Euler(held.ArmPitchL * back, held.ArmYawL * back, 0f);
-                _uaRT = _uaRT * Quaternion.Euler(held.ArmPitchR * back, -held.ArmYawR * back, 0f);
-                _laLT = _laLT * Quaternion.Euler(held.ElbowL * back, 0f, 0f);
-                _laRT = _laRT * Quaternion.Euler(held.ElbowR * back, 0f, 0f);
+                _strafeVis = 0f;
+                _strafeVel = 0f;
                 return;
             }
+            Vector2 move = _input != null ? _input.Move : Vector2.zero;
+            float side = AirStrafeLeanPose.Side(move.x);
+            bool adds = false;
+            if (side != 0f)
+            {
+                Transform basis = _motor.cam != null ? _motor.cam : _motor.transform;
+                Vector3 wish = WishAccel.CameraWish(basis, move);
+                Vector3 hv = WishAccel.Horizontal(_motor.Velocity);
+                MovementConfig cfg = _motor.cfg;
+                float airAccel = cfg != null ? cfg.airAccel : 30f;
+                float bonus = cfg != null ? cfg.airStrafeBonus : 1.35f;
+                float crouchSpeed = cfg != null ? cfg.crouchSpeed : 3.68f;
+                float sprintSpeed = cfg != null ? cfg.sprintSpeed : 13.8f;
+                float walkSpeed = cfg != null ? cfg.walkSpeed : 6.9f;
+                bool crouchHeld = _input != null && _input.CrouchHeld;
+                bool sprintHeld = _input != null && _input.SprintHeld;
+                float wishSpeed = KinematicStep.GaitCap(crouchHeld, sprintHeld, move.y, crouchSpeed, sprintSpeed, walkSpeed);
+                float accel = airAccel;
+                if (move.x != 0f && Mathf.Abs(move.y) < AirStrafeLeanPose.SideGate)
+                    accel *= bonus;
+                const float step = 1f / 60f;
+                adds = AirStrafeLeanPose.AddsSpeed(hv, wish, wishSpeed, accel, step);
+            }
+            float vy = _motor.Velocity.y;
+            float fall = AirStrafeLeanPose.FallBlend(vy, _jumpPoseAge);
+            float rise = AirFeel.StrafeOpen(vy, _jumpPoseAge, fall);
+            float hand = BunnyHopPose.LeanHand(_leanCarry, rise, _hopChain);
+            float target = side != 0f && (adds || _hopChain) ? hand : 0f;
+            _strafeVis = SmoothMotion.Smooth(_strafeVis, target, ref _strafeVel, AirFeel.StrafeSeconds, dt);
+            if (_strafeVis <= 0.001f)
+            {
+                _leanCarry = 0f;
+                return;
+            }
+            if (side == 0f)
+                side = _leanSide;
+            _airStrafeLean = _strafeVis;
+            _leanCarry = target > 0.001f ? hand : _strafeVis;
+            _leanSide = side;
 
-            float cycle = _hopChain ? _cycle : (_jumpPoseAge <= JumpPose.StrideBlendSeconds ? _jumpPoseCycle : _cycle);
-            float sinC = Mathf.Sin(cycle);
-            JumpPose.Sample beat = JumpPose.Mixed(vy, _jumpPoseAge, _jumpDriveLeft, speed, sinC, cycle);
-            LocomotionPolish.AirPhase(ref beat.ThighL, ref beat.ThighR, ref beat.KneeL, ref beat.KneeR, ref beat.ArmPitchL, ref beat.ArmPitchR, ref beat.Spine, vy, _hopChain);
+            // The jump pose already owns the bones. The bank multiplies on.
+            // A hop's capture still has the old bank, so that share waits on HopOpen.
+            bool hopTakeoff = _hopChain && _hopTakeoffFrom && _jumpPoseAge >= 0f && _jumpPoseAge <= AirFeel.HopSeconds;
+            float back = _strafeVis;
+            if (hopTakeoff)
+            {
+                PoseHandoff.HopTakeoff(_jumpPoseAge, out _, out _);
+                back = _strafeVis * AirFeel.HopOpen(_jumpPoseAge);
+            }
             AirStrafeLeanPose.Sample lean = AirStrafeLeanPose.At(side);
-            _spineT = _spine0 * Quaternion.Euler(beat.Spine, 0f, lean.Roll * w);
-            _hipsT = _hips0 * Quaternion.Euler(beat.Hip, 0f, lean.HipRoll * w);
-            _headT = _headT * Quaternion.Euler(0f, 0f, lean.HeadRoll * w);
-            _uaLT = _uaL0 * Quaternion.Euler(beat.ArmPitchL + lean.ArmPitchL * w, beat.ArmYawL + lean.ArmYawL * w, armZ);
-            _uaRT = _uaR0 * Quaternion.Euler(beat.ArmPitchR + lean.ArmPitchR * w, -(beat.ArmYawR + lean.ArmYawR * w), -armZ);
-            _laLT = _laL0 * Quaternion.Euler(beat.ElbowL + lean.ElbowL * w, 0f, 0f);
-            _laRT = _laR0 * Quaternion.Euler(beat.ElbowR + lean.ElbowR * w, 0f, 0f);
+            _spineT = _spineT * Quaternion.Euler(0f, 0f, lean.Roll * back);
+            _hipsT = _hipsT * Quaternion.Euler(0f, 0f, lean.HipRoll * back);
+            _headT = _headT * Quaternion.Euler(0f, 0f, lean.HeadRoll * back);
+            _uaLT = _uaLT * Quaternion.Euler(lean.ArmPitchL * back, lean.ArmYawL * back, 0f);
+            _uaRT = _uaRT * Quaternion.Euler(lean.ArmPitchR * back, -lean.ArmYawR * back, 0f);
+            _laLT = _laLT * Quaternion.Euler(lean.ElbowL * back, 0f, 0f);
+            _laRT = _laRT * Quaternion.Euler(lean.ElbowR * back, 0f, 0f);
         }
 
         /// <summary>
@@ -19159,6 +19390,21 @@ namespace Tag.Art
         }
 
         /// <summary>
+        /// The hips bone drops on a plant and a landing. The capsule and the
+        /// visual root stay where the motor put them.
+        /// </summary>
+        void ApplyPelvisDrop(bool on, float drop)
+        {
+            if (_hips == null) return;
+            if (!_hipsPosSet)
+            {
+                _hipsPos0 = _hips.localPosition;
+                _hipsPosSet = true;
+            }
+            _hips.localPosition = _hipsPos0 + new Vector3(0f, on ? -drop : 0f, 0f);
+        }
+
+        /// <summary>
         /// Bob, lag, and the kill-box blink sit on the visual. A locomotor on the
         /// capsule does not write the capsule position.
         /// </summary>
@@ -19173,6 +19419,22 @@ namespace Tag.Art
             }
             if (_motor != null && transform == _motor.transform) return;
             transform.localPosition = _root0 + offset;
+        }
+
+        /// <summary>
+        /// The hips bob. The head keeps most of that bounce out of the skull.
+        /// Visual only. The capsule is not moved.
+        /// </summary>
+        void HoldHead(float bob, bool on)
+        {
+            if (_head == null) return;
+            if (!_headPosSet)
+            {
+                _headPos0 = _head.localPosition;
+                _headPosSet = true;
+            }
+            float hold = on ? LocoFeel.HeadHold(bob) : 0f;
+            _head.localPosition = _headPos0 + new Vector3(0f, -hold, 0f);
         }
 
         Transform YawPivot()
@@ -19318,7 +19580,13 @@ namespace Tag.Art
                 PunchTagPose.Beat tag = PunchTagPose.Tag(flinchAmt);
                 if (tag.Weight > 0.02f)
                 {
-                    BlendVerb(VerbPoseClips.TagCatchPose(bind, tag.Sample), tag.Weight);
+                    VerbPoseClips.Pose pose = VerbPoseClips.TagCatchPose(bind, tag.Sample);
+                    BlendVerb(pose, tag.Weight);
+                    if (_footL != null && _footR != null)
+                    {
+                        _ftLT = Quaternion.Slerp(_ftL0, pose.FtL, tag.Weight);
+                        _ftRT = Quaternion.Slerp(_ftR0, pose.FtR, tag.Weight);
+                    }
                     VerbClip = VerbPoseClips.TagCatch;
                     VerbState = VerbPoseClips.StateTag;
                     return;
@@ -19382,14 +19650,26 @@ namespace Tag.Art
                 }
                 else
                 {
-                // Ease in from the run, then hold the clip. A jump cancel stays out of this branch.
+                // The clip owns the body. The sample is the scanned curve, so a
+                // slerp from the live stride cannot put the trail foot back in the floor.
                 PoseHandoff.SlideEdge(_slidePose, out _, out float w);
-                var pose = VerbPoseClips.SlideBodyPose(bind, sinC >= 0f);
-                BlendVerb(pose, w);
+                w = Handoff2Feel.SlideOpen(_slideVisAge, true);
+                var pose = VerbPoseClips.SlidePlayed(bind, sinC >= 0f, w);
+                _uaLT = pose.UaL;
+                _uaRT = pose.UaR;
+                _laLT = pose.LaL;
+                _laRT = pose.LaR;
+                _spineT = pose.Spine;
+                _headT = pose.Head;
+                _ulLT = pose.UlL;
+                _ulRT = pose.UlR;
+                _llLT = pose.LlL;
+                _llRT = pose.LlR;
+                _hipsT = pose.Hips;
                 if (_footL != null && _footR != null)
                 {
-                    _ftLT = Quaternion.Slerp(_ftL0, pose.FtL, w);
-                    _ftRT = Quaternion.Slerp(_ftR0, pose.FtR, w);
+                    _ftLT = pose.FtL;
+                    _ftRT = pose.FtR;
                 }
                 VerbClip = VerbPoseClips.SlideBody;
                 VerbState = VerbPoseClips.StateSlide;
@@ -19399,6 +19679,7 @@ namespace Tag.Art
             {
                 // Run or stand leave. The body blend is the complement. Shoes keep the same curve.
                 PoseHandoff.SlideEdge(_dropVis, out _, out float stay);
+                stay = Handoff2Feel.SlideOpen(_slideVisAge, false);
                 var pose = VerbPoseClips.SlideBodyPose(bind, sinC >= 0f);
                 if (_footL != null && _footR != null)
                 {
@@ -19514,7 +19795,8 @@ namespace Tag.Art
                 _hipsT = _hipsT * Quaternion.Euler(0f, _hipYawVis, 0f);
             if (!yieldLegs && _startBlendVis > 0.04f)
             {
-                float into = LocomotionPolish.StartLean(_startBlendVis, _accelLean);
+                float authored = LocomotionPolish.StartLean(_startBlendVis, _accelLean);
+                float into = LocoFeel.StartChest(_stepIn, authored);
                 _spineT = _spineT * Quaternion.Euler(into, 0f, 0f);
             }
         }
@@ -19858,6 +20140,7 @@ namespace Tag.Art
             if (root == null) return;
             _hips = FindBone(root, "Hips", "Pelvis", "mixamorig:Hips", "hip");
             _spine = FindBone(root, "Spine", "Torso", "Spine1", "mixamorig:Spine", "Chest");
+            _shoulderL = FindBone(root, "Shoulder_L", "Shoulder.L", "LeftShoulder", "mixamorig:LeftShoulder", "shoulder_l");
             _head = FindBone(root, "Head", "mixamorig:Head", "head");
             _upperArmL = FindBone(root, "UpperArm_L", "UpperArm.L", "LeftArm", "LeftUpperArm", "mixamorig:LeftArm", "Arm_L", "upperarm_l", "Upper_Arm_L");
             _upperArmR = FindBone(root, "UpperArm_R", "UpperArm.R", "RightArm", "RightUpperArm", "mixamorig:RightArm", "Arm_R", "upperarm_r", "Upper_Arm_R");
@@ -19875,9 +20158,17 @@ namespace Tag.Art
             if (!_bound) return;
             if (_hips) _hips0 = _hips.localRotation;
             if (_spine) _spine0 = _spine.localRotation;
+            if (_shoulderL) _shL0 = _shoulderL.localRotation;
             if (_head) _head0 = _head.localRotation;
+            if (_head) _headPos0 = _head.localPosition;
             if (_upperArmL) _uaL0 = _upperArmL.localRotation;
             if (_upperArmR) _uaR0 = _upperArmR.localRotation;
+            if (_handL != null && _handR != null)
+            {
+                _handL0 = _handL.localRotation;
+                _handR0 = _handR.localRotation;
+                _handBound = true;
+            }
             if (_lowerArmL) _laL0 = _lowerArmL.localRotation;
             if (_lowerArmR) _laR0 = _lowerArmR.localRotation;
             if (_upperLegL) _ulL0 = _upperLegL.localRotation;
@@ -19893,6 +20184,7 @@ namespace Tag.Art
                 _footPosBound = true;
             }
             _spineT = _spine0; _hipsT = _hips0; _headT = _head0;
+            _shLT = _shL0;
             _uaLT = _uaL0; _uaRT = _uaR0; _laLT = _laL0; _laRT = _laR0;
             _ulLT = _ulL0; _ulRT = _ulR0; _llLT = _llL0; _llRT = _llR0;
             _ftLT = _ftL0; _ftRT = _ftR0;

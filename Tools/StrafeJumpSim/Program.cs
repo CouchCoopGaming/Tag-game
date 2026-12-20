@@ -108,6 +108,34 @@ static class Program
             Console.WriteLine(clipLine);
             return clipOk ? 0 : 1;
         }
+        if (args != null && args.Length > 0 && args[0] == "--pose-keys")
+        {
+            PoseKeyDump.Write(Console.Out);
+            return 0;
+        }
+        if (args != null && args.Length > 0 && args[0] == "--proofs")
+        {
+            Console.WriteLine(Tag.Art.AirFeel.ProofLine());
+            Console.WriteLine(Tag.Art.HandoffFeel.ProofLine());
+            Console.WriteLine(Tag.Art.Handoff2Feel.ProofLine());
+            Console.WriteLine(Tag.Art.BodyLine.ProofLine());
+            Console.WriteLine(Tag.Art.LocoFeel.ProofLine());
+            Console.WriteLine(Tag.Art.VerbPoseClips.SlideProofLine());
+            Console.WriteLine(Tag.Art.VerbPoseClips.PolishProofLine());
+            Console.WriteLine(Tag.Art.VerbPoseClips.PunchTagPolishProofLine());
+            Console.WriteLine(Tag.Art.LaunchPose.ProofLine());
+            Console.WriteLine(Tag.Art.WallPose.ProofLine());
+            Console.WriteLine(Tag.Art.ZipPose.ProofLine());
+            Console.WriteLine(Tag.Art.GrapplePose.ProofLine());
+            Console.WriteLine(Tag.Art.GrapplePose.PolishProofLine());
+            Console.WriteLine(CouchRope.ProofLine());
+            if (!Tag.Art.VerbPoseClips.PolishHolds()) Console.Error.WriteLine("slide pose polish is not held");
+            if (!Tag.Art.VerbPoseClips.PunchTagPolishHolds()) Console.Error.WriteLine("punch tag polish is not held");
+            if (!Tag.Art.Handoff2Feel.Holds()) Console.Error.WriteLine("handoff2 is not held");
+            if (!Tag.Art.LaunchPose.Holds()) Console.Error.WriteLine("launch pose is not held");
+            return 0;
+        }
+
         StrafeJumpReport report = StrafeJumpProof.Run60();
         Console.WriteLine(report.ToString());
         if (!report.Ok)
@@ -713,6 +741,37 @@ static class Program
             return 1;
         }
 
+        Console.WriteLine(CouchRope.ProofLine());
+        if (!CouchRope.Holds())
+        {
+            Console.Error.WriteLine("couch grapple is not on every human seat");
+            return 1;
+        }
+        if (!AssetHas("Assets/Scripts/Local/LocalPlayerSpawner.cs",
+                "SoloGrappleGate.EnableFor",
+                "CouchRope.ForCouchHuman",
+                "enableGrapple = false")
+            || !AssetHas("Assets/Scripts/Experimental/ExperimentalGrapple.cs",
+                "FireButton = \"RMB\"",
+                "enableGrapple = false",
+                "GrappleClick.Window",
+                "GrappleClick.Pull",
+                "OnAttachedPress")
+            || !AssetHas("Assets/TagArenaMovement/Scripts/Input/PlayerInputReader.cs",
+                "BindSampler.LeftTriggerHeld",
+                "BindSampler.MouseRightHeld")
+            || !AssetHas("Assets/Scripts/Settings/BindSampler.cs",
+                "pad.leftTrigger.isPressed"))
+        {
+            Console.Error.WriteLine("couch grapple is not wired to RMB and LT");
+            return 1;
+        }
+        if (!File.Exists(Path.Combine(RepoRoot(), "Docs", "SmoothStills", "pass19", "couch-grapple.png")))
+        {
+            Console.Error.WriteLine("couch grapple still is missing");
+            return 1;
+        }
+
         Tag.Settings.AccessibilityReport access = Tag.Settings.AccessibilityProof.Run();
         Console.WriteLine(access.Line);
         if (!access.Ok)
@@ -852,6 +911,30 @@ static class Program
         if (!Tag.Art.BodyLine.Holds())
         {
             Console.Error.WriteLine("body line is not held");
+            return 1;
+        }
+        Console.WriteLine(Tag.Art.LocoFeel.ProofLine());
+        if (!Tag.Art.LocoFeel.Holds())
+        {
+            Console.Error.WriteLine("loco feel is not held");
+            return 1;
+        }
+        Console.WriteLine(Tag.Art.AirFeel.ProofLine());
+        if (!Tag.Art.AirFeel.Holds())
+        {
+            Console.Error.WriteLine("air feel is not held");
+            return 1;
+        }
+        Console.WriteLine(Tag.Art.HandoffFeel.ProofLine());
+        if (!Tag.Art.HandoffFeel.Holds())
+        {
+            Console.Error.WriteLine("handoff is not held");
+            return 1;
+        }
+        Console.WriteLine(Tag.Art.Handoff2Feel.ProofLine());
+        if (!Tag.Art.Handoff2Feel.Holds())
+        {
+            Console.Error.WriteLine("handoff2 is not held");
             return 1;
         }
         if (!AssetHas("Assets/Scripts/Art/DummyLocomotor.cs",
@@ -1014,15 +1097,49 @@ static class Program
                 "BodyLine.WallArc",
                 "BodyLine.LineFix",
                 "HangMotion.RopeSpine",
-                "BodyLine.ZipGrab",
-                "BodyLine.ZipWeights",
-                "BodyLine.PadOpen",
+                "Handoff2Feel.ZipGrab",
+                "Handoff2Feel.ZipDrop",
+                "Handoff2Feel.PadOpen",
                 "BodyLine.KeepStride",
                 "BodyLine.TellOpen",
                 "BodyLine.ReverseBlend",
                 "BodyLine.ReachLead"))
         {
             Console.Error.WriteLine("body line is not on the mannequin");
+            return 1;
+        }
+        if (!AssetHas("Assets/Scripts/Art/DummyLocomotor.cs",
+                "LocoFeel.ArmPitch",
+                "LocoFeel.Sole",
+                "LocoFeel.CruiseTarget",
+                "LocoFeel.StartChest",
+                "LocoFeel.StopOpen",
+                "LocoFeel.NoteWalkPivot",
+                "LocoFeel.IdleLook",
+                "LocoFeel.CrouchThigh",
+                "LocoFeel.SlideWeight",
+                "LocoFeel.HeadHold",
+                "AirFeel.PushOpen",
+                "AirFeel.CoyoteOpen",
+                "AirFeel.HopOpen",
+                "AirFeel.ScaleTuck",
+                "AirFeel.Brace",
+                "AirFeel.HopCycle",
+                "AirFeel.StrafeOpen",
+                "AirFeel.BalanceArms",
+                "AirFeel.HeadPitch",
+                "HandoffFeel.Release",
+                "HandoffFeel.RollWeight",
+                "HandoffFeel.Rolls",
+                "Handoff2Feel.ClimbOpen",
+                "Handoff2Feel.VaultShown",
+                "Handoff2Feel.VaultOutOpen",
+                "Handoff2Feel.LatchOpen",
+                "Handoff2Feel.ReleaseShown",
+                "Handoff2Feel.PadVyStep",
+                "Handoff2Feel.SlideOpen"))
+        {
+            Console.Error.WriteLine("loco feel is not on the mannequin");
             return 1;
         }
         if (!AssetHas("Assets/TagArenaMovement/Scripts/Core/PlayerMotor.cs",
@@ -1054,6 +1171,14 @@ static class Program
         Tag.Art.SmoothMotion.WritePass8Stills(Path.Combine(still8, "climb-contact.png"));
         string still9 = Path.Combine(RepoRoot(), "Docs", "SmoothStills", "pass9");
         Tag.Art.SmoothMotion.WritePass9Stills(Path.Combine(still9, "body-line.png"));
+        string still10 = Path.Combine(RepoRoot(), "Docs", "SmoothStills", "pass10");
+        Tag.Art.SmoothMotion.WritePass10Stills(Path.Combine(still10, "locomotion.png"));
+        string still11 = Path.Combine(RepoRoot(), "Docs", "SmoothStills", "pass11");
+        Tag.Art.SmoothMotion.WritePass11Stills(Path.Combine(still11, "air.png"));
+        string still12 = Path.Combine(RepoRoot(), "Docs", "SmoothStills", "pass12");
+        Tag.Art.SmoothMotion.WritePass12Stills(Path.Combine(still12, "handoff.png"));
+        string still13 = Path.Combine(RepoRoot(), "Docs", "SmoothStills", "pass13");
+        Tag.Art.SmoothMotion.WritePass13Stills(Path.Combine(still13, "handoff2.png"));
         if (!File.Exists(Path.Combine(RepoRoot(), "Assets", "Scenes", "MotionGallery.unity")))
         {
             Console.Error.WriteLine("motion gallery scene is missing");
@@ -1127,7 +1252,7 @@ static class Program
         }
         else
             Console.WriteLine(noClip);
-        Console.WriteLine("solo grapple on; opponent and couch off; jet off; clips and locks held");
+        Console.WriteLine("solo grapple on; couch rope on; opponent gate off; jet off; clips and locks held");
         return 0;
     }
 

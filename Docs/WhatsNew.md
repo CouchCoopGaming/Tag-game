@@ -9,8 +9,12 @@ This map-lane branch is the converged test tip. Pressing Play in `Assets/Scenes/
 - Space jumps for the keyboard player, including couch seat 1, even when a saved profile rebound Jump. A pad seat does not take Space. An empty or unknown saved Jump key is put back to Space. A real rebind such as E stays saved, and Space still jumps beside it. Try it: rebind Jump to E, start a match, and press Space.
 - The park fence collider is the 2.75 m rail you can see, on all three arenas. The old 33 m invisible wall is gone. Sand ramps keep their colliders on the pieces you can see. A surprise move only happens when you fall below -2.5. The Console logs `snap` plus the reason. Try it: run the open middle of Mega Park, then jump the rail.
 - The yellow rope fires from the left hand. Click once to attach. On a static surface, one more click pulls you to that point after a short wait. Two clicks inside about 0.28 s let go and do not pull. A moving anchor does not pull. Try it: turn the solo grapple on, click a wall, click once, then double-click to drop.
+- Couch seats get that same rope. The keyboard seat uses right mouse. Each pad seat uses the left trigger. Click once to attach. On a static surface, one more click pulls after the same 0.28 s wait, at speed 12. Two clicks inside 0.28 s let go and do not pull. The rope leaves the left hand, misses the body, and meets a tree. The four seat cameras are `Docs/SmoothStills/pass19/couch-grapple.png`. Try it: start a 4-player couch match and hook a wall from two seats.
 - A punch moves the right arm on the mannequin. Reach stays 1.55. Try it: Practice, dummy on, and punch.
 - A vault keeps the horizontal speed you had when you left the ground. It does not add a long launch. Slide is unchanged. Try it: sprint at a rail you can vault and see that you are not thrown across the park.
+- A slide uses the same drop and the same speed. The lead leg reaches along the floor with the sole on it, and the trail leg folds under instead of through the floor. Try it: sprint, then slide, and watch both feet stay on the ground.
+- A vault uses the same timing. Both hands plant on the obstacle, the hips drop and sit back over bent knees, the legs swing out to the sides as the hips pass over, and the arms stay on that plant. The landing crouches. Try it: sprint at a rail and vault.
+- A landing roll tucks from the hips. The chin stays in, the back stays a little rounded, and the legs swing out to the sides. Try it: sprint off a drop high enough to roll.
 
 ## Speed retune
 
@@ -161,7 +165,7 @@ The climb, the wall run, and the vault now read as motion instead of a held pose
 
 - Climbing hand over hand follows how fast you climb. At the full climb speed the hands plant and trade grips. Standing still on the wall is a two-hand hold. Sliding down drags both hands. Grabbing the wall starts with the hands coming up, then the climb. Try it: Cling lane, hold the wall, then climb, then let yourself slip.
 - A wall run strides with the run, rolled off the wall, at the wall-run speed. Try it: sprint into the cling lane and stay on the wall.
-- A vault keeps the knee that was already driving, and the body follows the plant, the knee, the fold over the lip, and the land. A wall jump shoves off and eases into the rise. A zip grab closes the hands on the cable, then the arms pump a little with the ride. A launch pad swings, tucks, and opens with the arc. A grapple pull hangs both hands on the line and leans the chest at the latch. Try it: vault a rail, wall-jump, take a zip, hit a pad, then pull with the left hand.
+- A vault keeps the knee that was already driving, and the body follows the plant, the knee, the fold over the lip, and the land. A wall jump shoves off and eases into the rise. A zip grab closes the hands on the cable, then the arms pump a little with the ride. A launch pad swings, tucks, and opens with the arc. A grapple pull hangs from the left hand overhead, elbow bent, the other arm out, knees a little bent, face up the rope. Try it: vault a rail, wall-jump, take a zip, hit a pad, then pull with the left hand.
 - A sideways pop off a ledge no longer jerks the mannequin when you are still in the same move. Pushing into a wall still keeps the mesh on the surface. Falling off the map still teleports. Try it: run off a low curb, then walk into a wall.
 - The camera still snaps in when a wall is inside the boom, so the lens never sits in the wall. Coming back out to full length eases. A punch no longer zooms the lens. The camera nudges and settles. No shake, no slow motion. Try it: back into a corner, step out, then punch.
 - Nothing here waits on an animation. Jump, slide, dash, punch, lunge, climb, wall run, wall jump, vault, zip, pad, grapple, and stagger all show on the frame they happen.
@@ -458,3 +462,49 @@ The wall jump, the rope, the zip, the launch pad, a landing, the dash flash, a h
 - The air-dash flash used to pop on at full strength. It now opens over a short beat, and the ribbons follow it. The dash is still a tenth of a second. Try it: air dash and watch the flash on the first frames.
 - A hard stick reversal used to flip the stride in one frame, about 83° at a sprint. The legs now cross over about a seventh of a second. You still turn with the camera immediately. Try it: sprint, then snap the stick backward.
 - A punch or a tag while you run leans the chest so the fist comes forward about 13 cm. Standing still keeps the old strike. Reach and the lunge are unchanged. Try it: sprint and punch, then punch while you stand.
+
+## Motion, tenth pass
+
+Running, starting, stopping, turning, idling, crouch-walking, and sliding ease instead of snapping. Speeds and the slide decay are the same.
+
+- A sprint swing used to kink the shoulder about 52° in one frame. The arms now swing opposite the legs, about 46° at a sprint, and the biggest step is about 29°. The chest leans forward once you are up to speed, and the head stays steadier than the hips. The feet still plant. Try it: sprint a straight line and watch the arms and the head.
+- Starting used to throw the chest forward on the first frame. It now leans in over one step, then settles. Stopping plants the lead foot and eases into idle instead of cutting the stride off. Try it: stand, sprint, then let go of the stick.
+- A turn leans with how fast you turn. A sharp turn while walking eases the outside foot around. Idle still breathes, shifts weight, and looks around. Crouch-walk stays a low stride at the same 3.68. Try it: walk a tight circle, stand still for a few seconds, then crouch-walk.
+- Sliding in and out used to drop the body in one hard step. It now eases down and back up. How fast the slide slows down is unchanged. Try it: sprint, slide, then come back up to a run.
+
+## Motion, eleventh pass
+
+Jumps, hops, and air strafes read on the body. The jump still leaves the ground on the frame you press it. Coyote, jump speed, and the landing pose are the same.
+
+- The takeoff push is on the press frame, then the crouch eases instead of cutting in. A long jump stays longer than a straight hop. The arms sit out for balance. Try it: hop straight up, then sprint and jump, and watch the knees at the top.
+- Falling used to freeze, then the land folded the legs in one step. The body now braces as the drop speeds up, and the existing land takes it from there. Try it: jump off something tall and watch the arms open on the way down.
+- A bunny hop keeps a light step in the legs, and the next hop does not pop off the one before it. Air strafe leans into the stick, including on the way up, and the lean eases off when you let go. Try it: chain a few hops, then hold A or D in the air.
+- A coyote jump off a ledge starts from the run you were already in. Try it: sprint off a ledge and jump within a tenth of a second.
+
+## Motion, twelfth pass
+
+The jump still leaves on the press frame. The tuck at the top holds the arms out for balance, clear of the head. A long fall keeps the chest up, looks at the landing, and spreads the arms with the palms down. A landing at about 36.5 m/s rolls into the run. A slower sprint landing eases out of the absorb. Wall-run jumps and cling drops no longer pop the arms. Try it: jump, watch the hands at the top, drop from high enough to roll, then wall-run off and drop a cling.
+
+## Motion, thirteenth pass
+
+A long fall now bends the knees, sets the feet a little ahead, and opens the arms. Climbing onto a ledge, vaulting, sliding, grabbing and leaving a zip, arriving and letting go of a grapple, and leaving a launch pad no longer pop a bone in one frame. Speeds and the timers you feel are the same. Try it: fall from high up and watch the knees, then climb, vault, slide, zip, grapple, and hit a launch pad.
+
+## Motion, fourteenth pass
+
+A long fall keeps the chest up and a little forward. The knees bend under the hips, and the arms lift out to the sides for balance. Try it: jump off something tall and watch the arms and the knees on the way down.
+
+## Motion, fifteenth pass
+
+The fall is the same. A vault now plants the hands on a waist-high box and crosses it. A climb puts the hands on the top of a wall and the feet on the face. A slide stays low under a bar. A zip, a grapple, and a launch pad meet the hands or sit under the body. Try it: vault a box, climb a wall, slide under a bar, then take a zip, a grapple, and a pad.
+
+## Motion, sixteenth pass
+
+The vault hands sit on the box, the climb holds the lip with the chest and one foot on the wall, and the slide stays reclined under the bar with the lead leg straight. The fall is the same. Try it: vault a box, climb a wall, and slide under a bar.
+
+## Motion, seventeenth pass
+
+The vault and the slide are the same. The climb camera sits on your side of the wall, so you see the body on the face instead of a fist over the top. The launch pad shows the crouch with both feet on the plate. The jump after you leave the plate is a second still. Vault, climb, slide, wall jump, and roll each have an eight-frame strip. Try it: climb a wall and look at the face you are on, then hit a launch pad and watch the knees.
+
+## Motion, eighteenth pass
+
+The climb and the pad plant stay. Each clip is now the whole move, eight frames apart, close enough that the runner fills the frame. The climb rises from the first hand on the wall to standing on top. The roll goes over one shoulder. Vault, slide, and the wall jump run through to the landing or the air. No pose puts a limb inside the wall, the box, the bar, the floor, the rope, or another part of the body. Try it: watch a roll finish inverted, then a climb that actually goes up with the chest on the face.
