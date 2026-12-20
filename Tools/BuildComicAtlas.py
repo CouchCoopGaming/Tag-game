@@ -560,8 +560,9 @@ def write_cs(png_bytes):
         "",
         "        const string Data =",
     ]
-    for i in range(0, len(b64), 120):
-        lines.append('            "' + b64[i:i + 120] + '" +')
+    chunk = 32768  # Keep the generated C# concatenation below 64 operators.
+    for i in range(0, len(b64), chunk):
+        lines.append('            "' + b64[i:i + chunk] + '" +')
     lines[-1] = lines[-1][:-2] + ";"
     lines += ["    }", "}", ""]
     with open(CS_PATH, "w") as f:
@@ -694,8 +695,9 @@ def write_dizzy(im):
         "",
         "        const string Data =",
     ]
-    for i in range(0, len(b64), 120):
-        lines.append('            "' + b64[i:i + 120] + '" +')
+    chunk = 32768  # Keep the generated C# concatenation below 64 operators.
+    for i in range(0, len(b64), chunk):
+        lines.append('            "' + b64[i:i + chunk] + '" +')
     lines[-1] = lines[-1][:-2] + ";"
     lines += ["    }", "}", ""]
     with open(DIZZY_CS, "w") as f:

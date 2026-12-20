@@ -40,10 +40,11 @@ static class PoseKeyDump
             float t = i * Dt;
             float u = Handoff2Feel.MantleWindow > 0f ? t / Handoff2Feel.MantleWindow : 1f;
             if (u > 1f) u = 1f;
-            MantlePose.Sample s = MantlePose.At(Handoff2Feel.VaultShown(u), true);
-            Emit(w, c, "vault", t, s.ThighL, s.ThighR, s.KneeL, s.KneeR, 0f, 0f,
+            MantlePose.Sample s = MantlePose.Cleared(u, true);
+            Emit(w, c, "vault", t, s.ThighL, s.ThighR, s.KneeL, s.KneeR, s.ThighYawL, s.ThighYawR,
                 s.ArmPitchL, s.ArmPitchR, s.ArmYawL, s.ArmYawR, 0f, 0f,
-                s.ElbowL, s.ElbowR, s.Hip, s.Spine, s.Head, 0f, 0f, 0f, 0f, 0f, 0f);
+                s.ElbowL, s.ElbowR, s.Hip, s.Spine, s.Head, 0f, 0f, 0f, 0f, 0f, 0f,
+                hipDrop: s.PelvisDrop);
             if (u >= 1f) break;
         }
     }
@@ -71,7 +72,6 @@ static class PoseKeyDump
         float inn = VerbPoseClips.SlideBlendSeconds;
         float hold = 0.20f;
         float dur = inn + hold + inn;
-        GaitBlend.Legs legs = GaitBlend.At(1.5707963f, LocoFeel.Sprint);
         int n = Frames(dur);
         for (int i = 0; i <= n; i++)
         {
@@ -84,25 +84,13 @@ static class PoseKeyDump
                 wgt = 1f;
             else
                 wgt = 1f - Mathf.SmoothStep(0f, 1f, (t - inn - hold) / inn);
-            float thL = Mathf.Lerp(legs.ThighL, VerbPoseClips.SlideLeadThigh, wgt);
-            float thR = Mathf.Lerp(legs.ThighR, VerbPoseClips.SlideTrailThigh, wgt);
-            float knL = Mathf.Lerp(legs.KneeL, VerbPoseClips.SlideLeadKnee, wgt);
-            float knR = Mathf.Lerp(legs.KneeR, VerbPoseClips.SlideTrailKnee, wgt);
-            float yawL = Mathf.Lerp(0f, VerbPoseClips.SlideLeadYaw, wgt);
-            float yawR = Mathf.Lerp(0f, -VerbPoseClips.SlideTrailYaw, wgt);
-            VerbPoseClips.SlideArmOffsets(true, out float pL, out float yL, out float eL, out float pR, out float yR, out float eR);
-            Emit(w, c, "slide", t, thL, thR, knL, knR, yawL, yawR,
-                Mathf.Lerp(LocoFeel.ArmPitch(-1f, LocoFeel.Sprint), pL, wgt),
-                Mathf.Lerp(LocoFeel.ArmPitch(1f, LocoFeel.Sprint), pR, wgt),
-                Mathf.Lerp(0f, yL, wgt), Mathf.Lerp(0f, -yR, wgt), 0f, 0f,
-                Mathf.Lerp(-18f, eL, wgt), Mathf.Lerp(-24f, eR, wgt),
-                Mathf.Lerp(HandoffFeel.RunHip, VerbPoseClips.SlideHip, wgt),
-                Mathf.Lerp(HandoffFeel.RunSpine, VerbPoseClips.SlideSpine, wgt),
-                Mathf.Lerp(0f, VerbPoseClips.SlideHead, wgt),
+            VerbPoseClips.SlideSample s = VerbPoseClips.SlideAt(wgt, true);
+            Emit(w, c, "slide", t, s.ThL, s.ThR, s.KnL, s.KnR, s.YawL, s.YawR,
+                s.ArmL, s.ArmR, s.ArmYawL, s.ArmYawR, s.RollL, s.RollR,
+                s.ElbL, s.ElbR, s.Hip, s.Spine, s.Head,
                 0f, 0f, 0f,
-                Mathf.Lerp(legs.FootL, VerbPoseClips.SlideLeadFoot, wgt),
-                Mathf.Lerp(legs.FootR, VerbPoseClips.SlideTrailFoot, wgt),
-                -VerbPoseClips.SlideBodyDrop * wgt);
+                s.FootL, s.FootR, s.Drop,
+                0f, 0f, 0f, s.ThRollL, s.ThRollR);
             if (t >= dur) break;
         }
     }
@@ -155,13 +143,14 @@ static class PoseKeyDump
             float hip = Mathf.Lerp(Mathf.Lerp(LandPose.HardHip, HandoffFeel.RunHip, u), HandoffFeel.RollHip, weight);
             float spine = Mathf.Lerp(Mathf.Lerp(LandPose.HardSpine, HandoffFeel.RunSpine, u), HandoffFeel.RollSpine, weight);
             float head = Mathf.Lerp(LandPose.HardHead, HandoffFeel.RollHead, weight);
-            Emit(w, c, "roll", t, thL, thR, knL, knR, 0f, 0f,
-                Mathf.Lerp(-36f, HandoffFeel.RollArm, weight),
-                Mathf.Lerp(28f, HandoffFeel.RollArm, weight),
-                0f, 0f, 0f, 0f,
-                Mathf.Lerp(-18f, HandoffFeel.RollElbow, weight),
-                Mathf.Lerp(-24f, HandoffFeel.RollElbow + 16f, weight),
-                hip, spine, head, 22f * weight, 0f, 0f, 0f, 0f, 0f);
+            HandoffFeel.RollAdd add = HandoffFeel.RollClear(u);
+            Emit(w, c, "roll", t, thL, thR, knL, knR, add.YawL, add.YawR,
+                Mathf.Lerp(-36f, HandoffFeel.RollArm, weight) + add.ArmL,
+                Mathf.Lerp(28f, HandoffFeel.RollArm, weight) + add.ArmR,
+                add.ArmYawL, add.ArmYawR, 0f, 0f,
+                Mathf.Lerp(-18f, HandoffFeel.RollElbow, weight) + add.ElbL,
+                Mathf.Lerp(-24f, HandoffFeel.RollElbow + 16f, weight) + add.ElbR,
+                hip + add.Hip, spine + add.Spine, head + add.Head, 22f * weight, 0f, 0f, 0f, 0f, 0f);
             if (t >= dur) break;
         }
     }
@@ -267,7 +256,7 @@ static class PoseKeyDump
                 s = GrapplePose.ForBody(GrapplePose.Release(0f, -4f, 0f, age));
             }
             Emit(w, c, "grapple", t, s.ThighL, s.ThighR, s.KneeL, s.KneeR, 0f, 0f,
-                s.ArmPitchL, s.ArmPitchR, s.ArmYawL, s.ArmYawR, 0f, 0f,
+                s.ArmPitchL, s.ArmPitchR, s.ArmYawL, s.ArmYawR, GrapplePose.HangRollL, 0f,
                 s.ElbowL, s.ElbowR, s.Hip, s.Spine, s.Head, GrapplePose.HangLean, s.HipYaw, s.SpineYaw, 0f, 0f, 0f,
                 0f, 0f, GrapplePose.HangShoulder);
             if (t >= dur) break;
@@ -327,18 +316,19 @@ static class PoseKeyDump
                 Mathf.Lerp(VerbPoseClips.TagWindupKnee, VerbPoseClips.TagKnee, u),
                 Mathf.Lerp(VerbPoseClips.TagWindupKnee, VerbPoseClips.TagKnee, u),
                 0f, 0f,
-                Mathf.Lerp(VerbPoseClips.TagWindupArmPitch, VerbPoseClips.TagArmPitch, u),
-                Mathf.Lerp(VerbPoseClips.TagWindupArmPitch, VerbPoseClips.TagArmPitch, u),
-                Mathf.Lerp(VerbPoseClips.TagWindupArmYaw, VerbPoseClips.TagArmYaw, u),
-                Mathf.Lerp(-VerbPoseClips.TagWindupArmYaw, -VerbPoseClips.TagArmYaw, u),
+                Mathf.Lerp(VerbPoseClips.TagWindupArmPitch, VerbPoseClips.TagArmPitch, u) + VerbPoseClips.TagClearPitch * u,
+                Mathf.Lerp(VerbPoseClips.TagWindupArmPitch, VerbPoseClips.TagArmPitch, u) + VerbPoseClips.TagClearPitch * u,
+                Mathf.Lerp(VerbPoseClips.TagWindupArmYaw, VerbPoseClips.TagArmYaw, u) + VerbPoseClips.TagClearYaw * u,
+                Mathf.Lerp(-VerbPoseClips.TagWindupArmYaw, -VerbPoseClips.TagArmYaw, u) - VerbPoseClips.TagClearYaw * u,
                 Mathf.Lerp(VerbPoseClips.TagWindupArmRoll, VerbPoseClips.TagArmRoll, u),
                 Mathf.Lerp(-VerbPoseClips.TagWindupArmRoll, -VerbPoseClips.TagArmRoll, u),
-                Mathf.Lerp(VerbPoseClips.TagWindupElbow, VerbPoseClips.TagElbow, u),
-                Mathf.Lerp(VerbPoseClips.TagWindupElbow, VerbPoseClips.TagElbow, u),
+                Mathf.Lerp(VerbPoseClips.TagWindupElbow, VerbPoseClips.TagElbow, u) + VerbPoseClips.TagClearElbow * u,
+                Mathf.Lerp(VerbPoseClips.TagWindupElbow, VerbPoseClips.TagElbow, u) + VerbPoseClips.TagClearElbow * u,
                 Mathf.Lerp(VerbPoseClips.TagWindupHip, VerbPoseClips.TagHip, u),
                 Mathf.Lerp(VerbPoseClips.TagWindupSpine, VerbPoseClips.TagSpine, u),
                 Mathf.Lerp(VerbPoseClips.TagWindupHead, VerbPoseClips.TagHead, u),
-                0f, 0f, 0f, 0f, 0f, 0f);
+                0f, 0f, 0f,
+                VerbPoseClips.TagClearFoot, VerbPoseClips.TagClearFoot, 0f);
             if (t >= dur) break;
         }
     }
@@ -411,8 +401,9 @@ static class PoseKeyDump
         float thL, float thR, float knL, float knR, float yawL, float yawR,
         float armL, float armR, float armYawL, float armYawR, float rollL, float rollR,
         float elbL, float elbR, float hip, float spine, float head, float lean,
-        float hipYaw, float spineYaw, float footL, float footR, float drop,
-        float elbYawL = 0f, float elbYawR = 0f, float shoulderL = 0f)
+        float hipYaw, float spineYaw,         float footL, float footR, float drop,
+        float elbYawL = 0f, float elbYawR = 0f, float shoulderL = 0f,
+        float thRollL = 0f, float thRollR = 0f, float hipDrop = 0f)
     {
         w.Write(clip);
         w.Write('\t');
@@ -426,6 +417,8 @@ static class PoseKeyDump
         Write(w, c, hipYaw); Write(w, c, spineYaw);
         Write(w, c, footL); Write(w, c, footR); Write(w, c, drop);
         Write(w, c, elbYawL); Write(w, c, elbYawR); Write(w, c, shoulderL);
+        Write(w, c, thRollL); Write(w, c, thRollR);
+        Write(w, c, hipDrop);
         w.WriteLine();
     }
 
