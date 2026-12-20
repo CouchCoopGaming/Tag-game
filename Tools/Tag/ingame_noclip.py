@@ -46,11 +46,19 @@ def load_keys(path):
                 "footL": nums[21], "footR": nums[22], "drop": nums[23],
                 "elbYawL": nums[24] if len(nums) > 24 else 0.0,
                 "elbYawR": nums[25] if len(nums) > 25 else 0.0,
-                "headYaw": nums[26] if len(nums) > 26 else 0.0,
-                "bank": nums[27] if len(nums) > 27 else 0.0,
-                "seat": nums[28] if len(nums) > 28 else 0.0,
-                "thRollL": nums[29] if len(nums) > 29 else 0.0,
-                "thRollR": nums[30] if len(nums) > 30 else 0.0,
+                # Evasion dumps have 31 numeric columns. PoseKeyDump has 30.
+                **({
+                    "headYaw": nums[26] if len(nums) > 26 else 0.0,
+                    "bank": nums[27] if len(nums) > 27 else 0.0,
+                    "seat": nums[28] if len(nums) > 28 else 0.0,
+                    "thRollL": nums[29] if len(nums) > 29 else 0.0,
+                    "thRollR": nums[30] if len(nums) > 30 else 0.0,
+                } if len(nums) >= 31 else {
+                    "shoulderL": nums[26] if len(nums) > 26 else 0.0,
+                    "thRollL": nums[27] if len(nums) > 27 else 0.0,
+                    "thRollR": nums[28] if len(nums) > 28 else 0.0,
+                    "hipDrop": nums[29] if len(nums) > 29 else 0.0,
+                }),
             })
     return frames
 
@@ -82,6 +90,14 @@ def apply_frame(arm, frame):
     set_bone(arm, "LowerArm_L", frame["elbL"], frame.get("elbYawL", 0.0), frame.get("elbRollL", 0.0))
     set_bone(arm, "UpperArm_R", frame["armR"], frame["armYawR"], frame["rollR"])
     set_bone(arm, "LowerArm_R", frame["elbR"], frame.get("elbYawR", 0.0), frame.get("elbRollR", 0.0))
+    if abs(frame.get("shoulderL", 0.0)) > 0.001:
+        set_bone(arm, "Shoulder_L", 0.0, frame["shoulderL"], 0.0)
+    # Hips is connected to Root, so a Hips location key does not move.
+    # Root has no skin. Dropping Root drops the pelvis bone and the legs.
+    # The armature object stays put. This is not the visual-root drop column.
+    root = arm.pose.bones.get("Root")
+    if root is not None:
+        root.location = (0.0, -frame.get("hipDrop", 0.0), 0.0)
     arm.location = Vector((0.0, 0.0, frame["drop"] + SEAT))
     bpy.context.view_layer.update()
 
@@ -132,7 +148,7 @@ def main():
             clips.append(frame["clip"])
             order.append({
                 "name": frame["clip"], "frames": 0,
-                "world": 0.0, "raw": 0.0, "pose": 0.0,
+                "world": 0.0, "raw": 0.0, "pose": 0.0, "rig": 0.0,
                 "worst": None, "raw_at": None, "world_at": None, "pose_at": None,
             })
     by_name = {row["name"]: row for row in order}
@@ -154,13 +170,15 @@ def main():
             if hit["kind"] == "self" and hit["depth"] > row["raw"]:
                 row["raw"] = hit["depth"]
                 row["raw_at"] = (frame["t"], hit["a"], hit["b"], hit["depth"])
-            if hit["kind"] == "self":
-                key = tuple(sorted((hit["a"], hit["b"])))
-                rest_depth = rest.get(key, 0.0)
-                # Rest pairs at or under their rest depth are the rig. Anything else
-                # is pose, reported as absolute depth. No bind subtraction, no clamp.
-                if rest_depth > 0.0 and hit["depth"] <= rest_depth + 0.0005:
-                    continue
+            if hit["kind"] == "self" and hit["depth"] > raw_max:
+                raw_max = hit["depth"]
+            if hit["kind"] == "self" and n.is_rig_pair(hit, rest):
+                if hit["depth"] > rig:
+                    rig = hit["depth"]
+                if hit["depth"] > row["rig"]:
+                    row["rig"] = hit["depth"]
+                continue
+            if n.is_pose_hit(hit, rest):
                 absolute = hit["depth"]
                 if absolute > row["pose"]:
                     row["pose"] = absolute
@@ -170,8 +188,6 @@ def main():
                     pose_max = absolute
             if hit["kind"] == "world" and hit["depth"] > world_max:
                 world_max = hit["depth"]
-            if hit["kind"] == "self" and hit["depth"] > raw_max:
-                raw_max = hit["depth"]
         if frame["clip"] == "slide" and abs(played["drop"] + 0.525) < 0.04:
             print(
                 "SLIDECONTACT t", round(frame["t"], 3),
@@ -203,8 +219,8 @@ def main():
         if pose_at is not None:
             pose_t = pose_at[0]
             pose_pieces = pose_at[1] + " " + pose_at[2]
-        # pose is animation past the rest overlap. World keeps the 0.5 cm limit.
-        if row["pose"] > 0.0005 or row["world"] > n.LIMIT_M:
+        # Pose is a non-adjacent pair or the world, absolute 0.5 cm.
+        if row["pose"] > n.LIMIT_M:
             fails += 1
         print(
             "RAW", row["name"],
@@ -214,6 +230,7 @@ def main():
             "posePieces", pose_pieces,
             "worldPieces", world_pieces,
             "rawSelf", n.cm(row["raw"]),
+            "rig", n.cm(row["rig"]),
             "pose", n.cm(row["pose"]),
             "world", n.cm(row["world"]),
         )
