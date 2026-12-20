@@ -466,7 +466,7 @@ class Geo:
         for idxs in faces_idx:
             bm.faces.new([verts[i] for i in idxs])
         self._finish_src(bm, bevel, segs)
-        self._ingest(bm, mat, uv_scale, grain)
+        self._ingest(bm, mat, uv_scale, grain=grain)
 
     def cylinder(self, center, radius, height, mat, segments=12, axis="Y", bevel=0.0, segs=1, uv_scale=1.0, cap_ends=True, grain=0.0):
         if radius <= 0 or height <= 0:
@@ -492,7 +492,7 @@ class Geo:
         # Unity X / Unity Z because of the axis map (see file header).
         bmesh.ops.translate(bm, verts=bm.verts, vec=Vector(unity_to_blender(*center)))
         self._finish_src(bm, bevel, segs)
-        self._ingest(bm, mat, uv_scale, grain)
+        self._ingest(bm, mat, uv_scale, grain=grain)
 
     def cylinder_bands(self, x, z, radius, bands, segments=8):
         """One closed vertical pile. bands is (y0, y1, material) from bottom to top."""
@@ -683,7 +683,7 @@ class Geo:
         bm.faces.new(list(reversed(rings[0])))
         bm.faces.new(rings[1])
         self._finish_src(bm, bevel, segs)
-        self._ingest(bm, mat, uv_scale, grain)
+        self._ingest(bm, mat, uv_scale, grain=grain)
 
     def blob(self, spheres, mat, voxel=0.12):
         """Union of (center, radius) spheres via a voxel remesh. One clean canopy."""
@@ -804,27 +804,41 @@ class Geo:
         obj.select_set(True)
         bpy.ops.object.convert(target="MESH")
         me = obj.data
+        # Unity is left-handed: increasing X reads mirrored from the +Z side.
+        # Negate X so the front reads left to right. A second copy, yawed 180
+        # at scale 1, reads from the other side. Baked FBX already in the
+        # library are not rebuilt by this change.
+        local = [(-v.co.x, v.co.y, v.co.z) for v in me.vertices]
+        polys = [tuple(poly.vertices) for poly in me.polygons]
+        bpy.data.objects.remove(obj, do_unlink=True)
+        bpy.data.meshes.remove(me)
+        self._place_text(local, polys, location, yaw, pitch, mat)
+        back = (
+            location[0] - 0.004 * math.sin(math.radians(yaw)),
+            location[1],
+            location[2] - 0.004 * math.cos(math.radians(yaw)),
+        )
+        self._place_text(local, polys, back, yaw + 180.0, pitch, mat)
+
+    def _place_text(self, local, polys, location, yaw, pitch, mat):
         a = math.radians(yaw)
         ca, sa = math.cos(a), math.sin(a)
         p = math.radians(pitch)
         cp, sp = math.cos(p), math.sin(p)
         bm = bmesh.new()
         vmap = []
-        for v in me.vertices:
-            x, y, z = v.co.x, v.co.y, v.co.z
+        for x, y, z in local:
             yp = y * cp - z * sp
             zp = y * sp + z * cp
             xr = x * ca + zp * sa
             zr = -x * sa + zp * ca
             u = (xr + location[0], yp + location[1], zr + location[2])
             vmap.append(bm.verts.new(unity_to_blender(*u)))
-        for poly in me.polygons:
+        for poly in polys:
             try:
-                bm.faces.new([vmap[i] for i in poly.vertices])
+                bm.faces.new([vmap[i] for i in poly])
             except ValueError:
                 continue
-        bpy.data.objects.remove(obj, do_unlink=True)
-        bpy.data.meshes.remove(me)
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         self._ingest(bm, mat, 1.0)
 
@@ -1245,6 +1259,16 @@ def _ensure_materials():
             bsdf.inputs["Roughness"].default_value = 0.08
             if "IOR" in bsdf.inputs:
                 bsdf.inputs["IOR"].default_value = 1.45
+        if name == "Lib_AutoGlass" and "Transmission Weight" in bsdf.inputs:
+            bsdf.inputs["Transmission Weight"].default_value = 0.14
+            bsdf.inputs["Roughness"].default_value = 0.02
+            if "IOR" in bsdf.inputs:
+                bsdf.inputs["IOR"].default_value = 1.52
+            if "Coat Weight" in bsdf.inputs:
+                bsdf.inputs["Coat Weight"].default_value = 0.55
+            if "Coat Roughness" in bsdf.inputs:
+                bsdf.inputs["Coat Roughness"].default_value = 0.02
+        _car_clearcoat(nt, bsdf, name)
         if name in CUTOUT and os.path.isfile(img_path):
             tex = None
             for node in nt.nodes:

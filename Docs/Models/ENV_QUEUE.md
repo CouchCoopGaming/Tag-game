@@ -10,6 +10,8 @@ This is the camera rule for #122, #125, and #129. Hero, side, and scale each sho
 
 ## Vehicles helper (#125)
 
+Closed on `0aa3061e`, merged into the world branch. `Sedan_Compact_25`, `Hatch_Compact_25`, and `Crossover_Compact_25` `Col_Wheel_*` now sit at y = 0.010–0.046. `Pickup_FullSize_25` wheels stay at y = 0.012. `Col_Nose` reaches z = 2.420 and `Col_Bumper` reaches z = 2.493. The world lane did not edit these prefabs. Parked-car world-check still passes.
+
 License first: one CC0-1.0 row per asset. A family note does not count.
 
 Then delete the rejected meshes on that branch: `Car_Sedan`, `Car_Hatch`, `Car_Pickup`, `Sedan_Midsize`, `Sedan_Mid_A_21`. Do not keep iterating the sedan loft. Build a new midsize shell inside 4.70–5.05 × 1.75–1.90 × 1.38–1.50 m, with a 2022–2026 model year in the name (2026 is its own body), hood and roof colliders within 8 cm of the mesh top, a nose close-up in `passN`, and no badges. After that shell, bring the compact, hatch, and crossover into their envelopes, and narrow `Bus_City40` and `Bus_City60` to 2.40–2.65 m. Each needs a model year and LOD2. One 40 ft body and one 60 ft body. Trains and trolleys wait.
@@ -27,6 +29,8 @@ Add the missing LOD2, with the missing still roles in that same pass: `GasCanopy
 When that branch next takes roads, copy `Road_Junction` from #122 or #125. Do not draw a second junction. Do not author a third cabin. Copy these closed #122 meshes rather than authoring another: `Container_20` (and the blue and green enamels, same cage), `Gazebo`, `Rowboat`, `HarborShed`, and `CourtFence`. Gazebo, Rowboat, HarborShed, and CourtFence LOD0 are unchanged. `HarborShed` LOD2 is now 120 against LOD1 504. The WalkUp gap on #129 is still the worse one; copy the #122 mesh rather than authoring another.
 
 ## Buildings (#122)
+
+Merged into the world branch at `a066d987`. MARKET, DINER, and WASH are two outward sheets. `Container_20` `Climb_Body` starts at y = 0. `Dock_Straight` plank tops are y = 0.620. The world lane did not edit those meshes.
 
 Pass 31 rendered a still quartet for every geometry-clean library mesh and added `Alley`, `Subway_Entrance`, `Overpass`, `Driveway`, `Restroom`, `Bleachers`, and `Ferry`. `Ranch_House` stays. Do not author a third cabin, and do not draw a second road junction.
 
