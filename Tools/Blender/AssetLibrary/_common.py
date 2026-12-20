@@ -72,6 +72,10 @@ PALETTE = {
     "Lib_Water": ((0.025, 0.07, 0.09), 0.02, 0.55),
     "Lib_Brass": ((0.74, 0.58, 0.28), 0.85, 0.55),
     "Lib_Chain": ((0.68, 0.70, 0.72), 0.62, 0.38),
+    # Galvanized diamond. The albedo is the cutout texture; the tint stays white.
+    "Lib_ChainMesh": ((1.0, 1.0, 1.0), 0.72, 0.46),
+    # Reflective highway green for street-name blades.
+    "Lib_SignGreen": ((0.03, 0.32, 0.15), 0.20, 0.62),
     "Lib_Soil": ((0.28, 0.18, 0.10), 0.0, 0.12),
     "Lib_Siding": ((0.78, 0.80, 0.78), 0.0, 0.30),
     "Lib_Roof": ((0.28, 0.30, 0.32), 0.05, 0.25),
@@ -90,10 +94,16 @@ PALETTE = {
     "Lib_ShopGlass": ((0.06, 0.09, 0.12), 0.22, 0.92),
     # Car glass. Dark tint you can see a cabin through, no backing sheet.
     "Lib_TintGlass": ((0.04, 0.075, 0.095), 0.08, 0.96),
+    # Honor-box pane. Darker than clear glass, slightly reflective, still transmissive.
+    "Lib_HonorGlass": ((0.34, 0.42, 0.46), 0.14, 0.86),
     "Lib_Headlamp": ((0.82, 0.88, 0.74), 0.04, 0.90),
     "Lib_Taillamp": ((0.72, 0.04, 0.03), 0.04, 0.86),
     "Lib_SignalAmber": ((0.86, 0.42, 0.05), 0.04, 0.88),
     "Lib_SignalGreen": ((0.05, 0.48, 0.12), 0.04, 0.88),
+    "Lib_LensRed": ((0.45, 0.05, 0.03), 0.02, 0.62),
+    "Lib_LensAmber": ((0.62, 0.28, 0.04), 0.02, 0.62),
+    "Lib_LensGreen": ((0.04, 0.28, 0.07), 0.02, 0.62),
+    "Lib_SignalWhite": ((0.86, 0.90, 0.93), 0.04, 0.90),
     "Lib_WindowLit": ((0.55, 0.36, 0.16), 0.0, 0.40),
     "Lib_PaintCream": ((0.86, 0.78, 0.66), 0.0, 0.32),
     "Lib_PaintTeal": ((0.10, 0.36, 0.40), 0.0, 0.30),
@@ -136,6 +146,11 @@ EMISSIVE = {
     "Lib_Taillamp": ((0.95, 0.04, 0.02), 1.8),
     "Lib_SignalAmber": ((1.0, 0.48, 0.05), 1.6),
     "Lib_SignalGreen": ((0.12, 0.85, 0.18), 1.6),
+    "Lib_SignalWhite": ((0.95, 0.97, 1.0), 2.0),
+    # Traffic lenses stay bright, but weak enough that a visor shadow still reads.
+    "Lib_LensRed": ((0.90, 0.08, 0.03), 0.18),
+    "Lib_LensAmber": ((1.0, 0.46, 0.06), 0.16),
+    "Lib_LensGreen": ((0.12, 0.75, 0.16), 0.16),
 }
 
 # Grayscale-or-color albedo multiplied is baked as full color. UV is meters.
@@ -143,7 +158,11 @@ TEXTURED = (
     "Lib_Brick", "Lib_Asphalt", "Lib_Wood", "Lib_WoodDark", "Lib_Concrete",
     "Lib_Siding", "Lib_Roof", "Lib_RanchRoof", "Lib_Warn", "Lib_Soil", "Lib_Hydrant", "Lib_WoodWeather",
     "Lib_CourtDecal", "Lib_Bark", "Lib_MetalWorn", "Lib_ContainerRed", "Lib_ContainerBlue",
-    "Lib_CraneYellow", "Lib_LogEnd", "Lib_Pile",
+    "Lib_CraneYellow", "Lib_LogEnd", "Lib_Pile", "Lib_ChainMesh",
+)
+# Alpha-cutout albedo. The PNG alpha is the clip mask.
+CUTOUT = (
+    "Lib_ChainMesh",
 )
 NORMALS = (
     "Lib_Brick", "Lib_Roof", "Lib_Warn", "Lib_Water", "Lib_Concrete", "Lib_Wood", "Lib_WoodDark",
@@ -368,8 +387,7 @@ class Geo:
             self.mats.append(name)
         return self.mats.index(name)
 
-    def _ingest(self, src, mat, uv_scale, grain=0.0):
-        mi = self.slot(mat)
+    def _ingest(self, src, mat, uv_scale, grain=0.0, face_mats=None):
         vmap = {}
         for v in src.verts:
             vmap[v] = self.bm.verts.new(v.co)
@@ -377,12 +395,13 @@ class Geo:
         src_uv = None
         if uv_scale < 0 and src.loops.layers.uv:
             src_uv = src.loops.layers.uv.active
-        for f in src.faces:
+        for index, f in enumerate(src.faces):
             try:
                 nf = self.bm.faces.new([vmap[v] for v in f.verts])
             except ValueError:
                 continue
-            nf.material_index = mi
+            name = face_mats[index] if face_mats else mat
+            nf.material_index = self.slot(name)
             nf.smooth = True
             nf[self.scale_layer] = uv_scale
             nf[self.grain_layer] = grain
@@ -764,9 +783,10 @@ class Geo:
         for face in list(self.bm.faces)[count:]:
             face[layer] = code
 
-    def text(self, body, location, size, mat, extrude=0.008, yaw=0.0, font=None):
-        """Centered text standing in the Unity XY plane, extruded toward +Z, then yawed.
+    def text(self, body, location, size, mat, extrude=0.008, yaw=0.0, font=None, pitch=0.0):
+        """Centered text standing in the Unity XY plane, extruded toward +Z, then pitched and yawed.
 
+        Pitch matches a box euler X rotation so legends sit on a leaning board.
         Pass an OFL font path. The default Blender font is GPL and is not used for new signs.
         """
         curve = bpy.data.curves.new("LibText", "FONT")
@@ -786,13 +806,17 @@ class Geo:
         me = obj.data
         a = math.radians(yaw)
         ca, sa = math.cos(a), math.sin(a)
+        p = math.radians(pitch)
+        cp, sp = math.cos(p), math.sin(p)
         bm = bmesh.new()
         vmap = []
         for v in me.vertices:
             x, y, z = v.co.x, v.co.y, v.co.z
-            xr = x * ca + z * sa
-            zr = -x * sa + z * ca
-            u = (xr + location[0], y + location[1], zr + location[2])
+            yp = y * cp - z * sp
+            zp = y * sp + z * cp
+            xr = x * ca + zp * sa
+            zr = -x * sa + zp * ca
+            u = (xr + location[0], yp + location[1], zr + location[2])
             vmap.append(bm.verts.new(unity_to_blender(*u)))
         for poly in me.polygons:
             try:
@@ -817,7 +841,7 @@ class Geo:
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         self._ingest(bm, mat, -1.0)
 
-    def mesh(self, verts, faces, mat, uv_scale=1.0, bevel=0.0, segs=0, grain=0.0):
+    def mesh(self, verts, faces, mat, uv_scale=1.0, bevel=0.0, segs=0, grain=0.0, face_mats=None):
         """verts are Unity-space. faces are index tuples (quads preferred)."""
         bm = bmesh.new()
         bverts = [bm.verts.new(unity_to_blender(*v)) for v in verts]
@@ -827,7 +851,7 @@ class Geo:
             except ValueError:
                 continue
         self._finish_src(bm, bevel, segs)
-        self._ingest(bm, mat, uv_scale, grain)
+        self._ingest(bm, mat, uv_scale, grain, face_mats)
 
     def arc_pipe(self, center, radius, height0, height1, a0, a1, tube, mat, segments=8, steps=8):
         """Tube along a horizontal arc. Angles in degrees, 0 = +Z, 90 = +X."""
@@ -931,6 +955,7 @@ class Asset(object):
         self.vault_note = ""
         self.allow_below = False
         self.warnings = []
+        self.extras = []
 
     def begin(self, lod):
         self._geo = Geo(lod)
@@ -941,6 +966,20 @@ class Asset(object):
         g.prepare()
         self.lods[g.lod] = g
         self._geo = None
+
+    def begin_extra(self, name):
+        """A sibling mesh, not an LOD. The prefab keeps it as its own child."""
+        self._geo = Geo(0)
+        self._extra_name = name
+        return self._geo
+
+    def end_extra(self):
+        g = self._geo
+        g.prepare()
+        g.extra_name = self._extra_name
+        self.extras.append(g)
+        self._geo = None
+        self._extra_name = None
 
     def box(self, name, center, size, euler=(0, 0, 0), approx=False):
         col = {
@@ -1201,6 +1240,24 @@ def _ensure_materials():
             bsdf.inputs["Roughness"].default_value = 0.04
             if "IOR" in bsdf.inputs:
                 bsdf.inputs["IOR"].default_value = 1.45
+        if name == "Lib_HonorGlass" and "Transmission Weight" in bsdf.inputs:
+            bsdf.inputs["Transmission Weight"].default_value = 0.96
+            bsdf.inputs["Roughness"].default_value = 0.08
+            if "IOR" in bsdf.inputs:
+                bsdf.inputs["IOR"].default_value = 1.45
+        if name in CUTOUT and os.path.isfile(img_path):
+            tex = None
+            for node in nt.nodes:
+                if node.type == "TEX_IMAGE" and node.image:
+                    tex = node
+                    break
+            if tex is not None and "Alpha" in bsdf.inputs:
+                nt.links.new(tex.outputs["Alpha"], bsdf.inputs["Alpha"])
+            try:
+                mat.surface_render_method = "DITHERED"
+            except (TypeError, AttributeError):
+                pass
+            mat.use_backface_culling = False
         if name == "Lib_AutoGlass" and "Transmission Weight" in bsdf.inputs:
             bsdf.inputs["Transmission Weight"].default_value = 0.14
             bsdf.inputs["Roughness"].default_value = 0.02
@@ -1223,6 +1280,17 @@ def _object_from_geo(geo, name):
     # when the mesh has custom split normals disabled. Mark them explicitly.
     obj = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(obj)
+    # Weighted normals keep the barrel round and the flange lip crisp.
+    try:
+        mod = obj.modifiers.new("WeightedNormal", "WEIGHTED_NORMAL")
+        mod.keep_sharp = True
+        mod.weight = 60
+        mod.mode = "FACE_AREA_WITH_ANGLE"
+        bpy.context.view_layer.objects.active = obj
+        obj.select_set(True)
+        bpy.ops.object.modifier_apply(modifier="WeightedNormal")
+    except (AttributeError, RuntimeError, TypeError):
+        pass
     return obj
 
 
@@ -1235,6 +1303,8 @@ def export_fbx(asset):
     for lod in sorted(asset.lods):
         obj = _object_from_geo(asset.lods[lod], "LOD%d" % lod)
         objects.append(obj)
+    for extra in getattr(asset, "extras", []):
+        objects.append(_object_from_geo(extra, extra.extra_name))
     bpy.ops.object.select_all(action="DESELECT")
     for obj in objects:
         obj.select_set(True)
@@ -1296,6 +1366,15 @@ def manifest_entry(asset, fbx_names):
         "vaultNote": asset.vault_note,
         "warnings": asset.warnings,
         "fbxNames": fbx_names,
+        "extras": [
+            {
+                "mesh": g.extra_name,
+                "tris": g.tri_count(),
+                "materials": list(g.mats),
+                "fileID": mesh_file_id(g.extra_name),
+            }
+            for g in getattr(asset, "extras", [])
+        ],
         "slackCm": getattr(asset, "collider_slack_cm", 0),
         "license": {
             "spdx": "CC0-1.0",

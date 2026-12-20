@@ -162,7 +162,7 @@ def scene_meta(path):
     write(path + ".meta", "fileFormatVersion: 2\nguid: %s\nDefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n" % guid("scene", "AssetShowcase"))
 
 
-def texture_meta(path, key, normal=False, linear=False, npot=False, size=256):
+def texture_meta(path, key, normal=False, linear=False, npot=False, size=256, cutout=False):
     text = """fileFormatVersion: 2
 guid: %s
 TextureImporter:
@@ -271,8 +271,19 @@ TextureImporter:
         text = text.replace("textureType: 0", "textureType: 1", 1)
     if npot:
         text = text.replace("nPOTScale: 1", "nPOTScale: 0", 1)
+    if cutout:
+        text = text.replace("alphaIsTransparency: 0", "alphaIsTransparency: 1", 1)
+        text = text.replace("mipMapsPreserveCoverage: 0", "mipMapsPreserveCoverage: 1", 1)
     write(path + ".meta", text)
     return guid("tex", key)
+
+
+def _cutout_names():
+    text = open(COMMON, encoding="utf-8").read()
+    found = re.search(r"CUTOUT = (\([^)]*\))", text, re.S)
+    if not found:
+        return set()
+    return set(ast.literal_eval(found.group(1)))
 
 
 def write_materials(palette, textured, normals, ao_names, emissive, only=None):
@@ -312,6 +323,24 @@ def write_materials(palette, textured, normals, ao_names, emissive, only=None):
                 "- _EmissionColor: {r: %s, g: %s, b: %s, a: 1}" % (num(emit[0]), num(emit[1]), num(emit[2])),
             )
             keywords.append("_EMISSION")
+        if name in _cutout_names():
+            body = body.replace("- _AlphaClip: 0", "- _AlphaClip: 1", 1)
+            body = body.replace("RenderType: Opaque", "RenderType: TransparentCutout", 1)
+            body = body.replace("m_CustomRenderQueue: -1", "m_CustomRenderQueue: 2450", 1)
+            keywords.append("_ALPHATEST_ON")
+        if name == "Lib_HonorGlass":
+            tint = (num(color[0]), num(color[1]), num(color[2]))
+            body = body.replace("- _Surface: 0", "- _Surface: 1", 1)
+            body = body.replace("- _ZWrite: 1", "- _ZWrite: 0", 1)
+            body = body.replace("- _SrcBlend: 1", "- _SrcBlend: 5", 1)
+            body = body.replace("- _DstBlend: 0", "- _DstBlend: 10", 1)
+            body = body.replace("RenderType: Opaque", "RenderType: Transparent", 1)
+            body = body.replace("m_CustomRenderQueue: -1", "m_CustomRenderQueue: 3000", 1)
+            opaque = "{r: %s, g: %s, b: %s, a: 1}" % tint
+            clear = "{r: %s, g: %s, b: %s, a: 0.5}" % tint
+            body = body.replace("- _BaseColor: " + opaque, "- _BaseColor: " + clear, 1)
+            body = body.replace("- _Color: " + opaque, "- _Color: " + clear, 1)
+            keywords.append("_SURFACE_TYPE_TRANSPARENT")
         if keywords:
             body = body.replace(
                 "m_ValidKeywords: []",
@@ -479,6 +508,29 @@ MeshFilter:
   m_GameObject: {fileID: %d}
   m_Mesh: {fileID: %d, guid: %s, type: 3}
 """ % (mf, go, lod["fileID"], fbx_guid))
+        parts.append(RENDERER.format(fid=mr, go=go, mats=mats))
+
+    for i, extra in enumerate(entry.get("extras") or []):
+        go = 210000 + i * 10
+        tr = go + 1
+        mf = go + 2
+        mr = go + 3
+        child_transforms.append(tr)
+        mats = "".join(
+            "  - {fileID: 2100000, guid: %s, type: 2}\n" % mat_guids[name]
+            for name in extra["materials"]
+        )
+        parts.append(go_block(go, extra["mesh"], [tr, mf, mr]))
+        parts.append(transform_block(tr, go, 100001, []))
+        parts.append("""--- !u!33 &%d
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: %d}
+  m_Mesh: {fileID: %d, guid: %s, type: 3}
+""" % (mf, go, extra["fileID"], fbx_guid))
         parts.append(RENDERER.format(fid=mr, go=go, mats=mats))
 
     for i, col in enumerate(entry["colliders"]):
