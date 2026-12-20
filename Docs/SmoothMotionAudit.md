@@ -441,3 +441,187 @@ The climb ease is 0.35 of the way from the raised curve toward linear. On the ra
 Stills: `Docs/SmoothStills/pass17/vault.png`, `climb.png`, `slide.png`, `pad.png`, `pad-air.png`, plus ortho `vault-ortho.png`, `climb-ortho.png`, `slide-ortho.png`, `pad-ortho.png`, `pad-air-ortho.png`, `wall-ortho.png`. Strips: `vault-strip-0.png` through `vault-strip-7.png`, and the same eight frames for `climb`, `slide`, `wall`, and `roll`.
 
 `loco-feel`, `body-line`, `climb-contact`, `response-latency`, and `stick-quality` are unchanged. Enemy, pocket, and stack AI lines are unchanged. Hot-path allocs stay 0. Frame budget stays steady=ok. `transition-matrix` stays `over=0`.
+
+## Pass 18
+
+The pass 17 strips were eight frames at 30 fps, so each one covered 0.27 s and the camera sat far enough that a roll filled about a third of the frame. These stills sample eight frames evenly across the whole clip, from a closer 3/4 or side camera. The runner fills at least half the frame height on every still (shortest blue span is 366 px of 720, 50.8%). Each still is stamped with the frame index and the time. A 4x2 sheet sits beside the frames.
+
+The 30 fps check still walks every frame of the clip. No bone turns more than 25° between frames, and no planted contact slides more than 3 cm. Gameplay timers are unchanged. The roll gate stays 65% of terminal, and the land clock stays 0.52 s. The roll pose in the still is visual only: the spine pitches forward through 137.2° at 0.267 s, past horizontal and onto one shoulder. `HandoffFeel` angles and `RollWeight` are unchanged, so the printed roll step stays 8.5>2.1.
+
+Climb pelvis height on the eight stills, from the first hand contact to standing on the wall: 102.8, 105.5, 139.9, 174.3, 208.7, 243.0, 277.4, 311.8 cm. Frame 1 is the lip plant with the body outside the wall: hands 0.0 cm on the lip, chest 0.0 cm on the face, lead foot 1.0 cm in front of the face. The camera stays on the runner's side of that face. The pad plant in pass 17 is unchanged.
+
+Vault is the 0.40 s mantle, from the reach to the plant to the landing. Slide is 0.26 s in, a short still plant, and 0.26 s out. Wall is a stride, the 0.12 s shove, then the jump off the wall into the air.
+
+**Vault 0.40 s**
+
+| Pair | Bone | Degrees | Contact | cm |
+|---|---|---|---|---|
+| 0–1 | UpperLeg_R | 20.0 | - | 0.0 |
+| 1–2 | UpperLeg_R | 20.0 | - | 0.0 |
+| 2–3 | UpperLeg_R | 20.0 | - | 0.0 |
+| 3–4 | UpperLeg_R | 20.0 | - | 0.0 |
+| 4–5 | UpperLeg_R | 20.0 | - | 0.0 |
+| 5–6 | UpperLeg_R | 0.8 | handL | 0.5 |
+| 6–7 | LowerLeg_L | 0.9 | handL | 0.7 |
+| 7–8 | Foot_L | 21.7 | - | 0.0 |
+| 8–9 | LowerLeg_L | 21.6 | - | 0.0 |
+| 9–10 | Foot_R | 21.4 | - | 0.0 |
+| 10–11 | LowerLeg_R | 21.3 | - | 0.0 |
+| 11–12 | LowerLeg_R | 21.2 | - | 0.0 |
+
+**Climb 0.47 s**
+
+| Pair | Bone | Degrees | Contact | cm |
+|---|---|---|---|---|
+| 0–1 | LowerArm_L | 17.7 | - | 0.0 |
+| 1–2 | LowerArm_L | 17.7 | - | 0.0 |
+| 2–3 | LowerArm_R | 11.5 | - | 0.0 |
+| 3–4 | LowerArm_R | 11.5 | - | 0.0 |
+| 4–5 | LowerArm_R | 11.5 | - | 0.0 |
+| 5–6 | LowerArm_R | 11.5 | - | 0.0 |
+| 6–7 | LowerArm_R | 11.5 | - | 0.0 |
+| 7–8 | LowerArm_R | 11.5 | - | 0.0 |
+| 8–9 | LowerArm_R | 11.5 | - | 0.0 |
+| 9–10 | LowerArm_R | 11.5 | - | 0.0 |
+| 10–11 | LowerArm_R | 11.5 | - | 0.0 |
+| 11–12 | LowerArm_R | 11.5 | - | 0.0 |
+| 12–13 | LowerArm_R | 11.5 | - | 0.0 |
+| 13–14 | LowerArm_R | 11.5 | - | 0.0 |
+
+**Slide 0.62 s**
+
+| Pair | Bone | Degrees | Contact | cm |
+|---|---|---|---|---|
+| 0–1 | Hand_L | 4.2 | - | 0.0 |
+| 1–2 | Hand_L | 12.0 | - | 0.0 |
+| 2–3 | Hand_L | 17.9 | - | 0.0 |
+| 3–4 | Hand_L | 21.0 | - | 0.0 |
+| 4–5 | Hand_L | 20.7 | - | 0.0 |
+| 5–6 | Hand_L | 17.1 | - | 0.0 |
+| 6–7 | Hand_L | 10.7 | - | 0.0 |
+| 7–8 | Hand_L | 2.8 | - | 0.0 |
+| 8–9 | - | 0.0 | - | 0.0 |
+| 9–10 | - | 0.0 | - | 0.0 |
+| 10–11 | Foot_R | 0.2 | - | 0.0 |
+| 11–12 | Hand_L | 5.9 | - | 0.0 |
+| 12–13 | Hand_L | 13.5 | - | 0.0 |
+| 13–14 | Hand_L | 18.9 | - | 0.0 |
+| 14–15 | Hand_L | 21.2 | - | 0.0 |
+| 15–16 | Hand_L | 20.1 | - | 0.0 |
+| 16–17 | Hand_L | 15.8 | - | 0.0 |
+| 17–18 | Hand_L | 9.0 | - | 0.0 |
+| 18–19 | Hand_L | 1.5 | - | 0.0 |
+
+**Wall 0.75 s**
+
+| Pair | Bone | Degrees | Contact | cm |
+|---|---|---|---|---|
+| 0–1 | Foot_R | 23.1 | - | 0.0 |
+| 1–2 | Foot_R | 15.5 | - | 0.0 |
+| 2–3 | Foot_R | 2.8 | - | 0.0 |
+| 3–4 | Foot_R | 10.8 | - | 0.0 |
+| 4–5 | Foot_R | 20.9 | - | 0.0 |
+| 5–6 | Foot_R | 10.4 | - | 0.0 |
+| 6–7 | LowerArm_R | 17.3 | - | 0.0 |
+| 7–8 | LowerArm_R | 20.4 | - | 0.0 |
+| 8–9 | LowerArm_R | 8.9 | - | 0.0 |
+| 9–10 | Hand_R | 3.9 | - | 0.0 |
+| 10–11 | LowerArm_R | 11.2 | - | 0.0 |
+| 11–12 | Hand_R | 16.8 | - | 0.0 |
+| 12–13 | LowerArm_R | 19.9 | - | 0.0 |
+| 13–14 | LowerArm_R | 19.9 | - | 0.0 |
+| 14–15 | LowerArm_R | 17.0 | - | 0.0 |
+| 15–16 | Hand_R | 11.7 | - | 0.0 |
+| 16–17 | LowerArm_R | 4.6 | - | 0.0 |
+| 17–18 | Hand_R | 0.0 | - | 0.0 |
+| 18–19 | - | 0.0 | - | 0.0 |
+| 19–20 | - | 0.0 | - | 0.0 |
+| 20–21 | - | 0.0 | - | 0.0 |
+| 21–22 | - | 0.0 | - | 0.0 |
+| 22–23 | - | 0.0 | - | 0.0 |
+
+**Roll 0.52 s**
+
+| Pair | Bone | Degrees | Contact | cm |
+|---|---|---|---|---|
+| 0–1 | Chest | 11.5 | - | 0.0 |
+| 1–2 | Chest | 11.5 | - | 0.0 |
+| 2–3 | Chest | 11.5 | - | 0.0 |
+| 3–4 | Chest | 11.4 | - | 0.0 |
+| 4–5 | Chest | 11.4 | - | 0.0 |
+| 5–6 | Chest | 11.4 | - | 0.0 |
+| 6–7 | Chest | 11.3 | - | 0.0 |
+| 7–8 | UpperArm_L | 6.5 | - | 0.0 |
+| 8–9 | UpperArm_R | 24.0 | - | 0.0 |
+| 9–10 | UpperArm_R | 23.9 | - | 0.0 |
+| 10–11 | UpperArm_R | 23.8 | - | 0.0 |
+| 11–12 | UpperArm_R | 23.7 | - | 0.0 |
+| 12–13 | UpperArm_R | 23.5 | - | 0.0 |
+| 13–14 | UpperArm_R | 23.4 | - | 0.0 |
+| 14–15 | UpperArm_R | 23.3 | - | 0.0 |
+| 15–16 | UpperArm_R | 13.9 | - | 0.0 |
+
+`air-feel takeoff=24.8>12.5 tuck=3.7>1.6 fall=58.0>20.0 hop=22.1>4.9 strafe=18.0>1.8 coyote=24.8>10.9 clear=10.3cm gameplayDelay=0 rootMotion=0`
+
+`handoff run=7.6>3.2 roll=8.5>2.1 wall=81.0>8.8 cling=42.0>15.4 rollAt=36.5 gameplayDelay=0 rootMotion=0`
+
+`handoff2 climb=21.9>12.5 vault=20.2>13.6 vaultOut=14.0>8.4 slideIn=30.3>12.6 slideOut=30.3>12.6 zipGrab=33.1>11.9 zipDrop=53.2>7.9 grappleIn=72.0>10.4 grappleOut=25.0>11.3 padUp=30.6>11.9 padAir=14.2>10.8 gameplayDelay=0 rootMotion=0`
+
+`body-line wall=35.6>16.6 rope=70.0>0.0 zip=58.0>0.0 drop=128.0>53.2 pad=155.0>30.6 land=104.0>0.0 tell=0.42>0.16 rev=82.6>15.3 reach=12.9>0.0 gameplayDelay=0 rootMotion=0`
+
+`loco-feel stride=52.0>28.9 foot=39.8>19.7 slideCm=51.7>0.0 lean=6.5>0.7 start=4.0>0.5 stop=32.0>5.9 turn=51.8>12.9 idle=14.0>2.4 crouch=7.8>6.4 drop=12.0>5.9 head=4.9>1.7 gameplayDelay=0 rootMotion=0`
+
+`no-clip clips=14 frames=475 worldMax=12.91 rawSelfMax=7.97 rigJoint=7.97 pose=12.91 fails=12`
+
+That line is every shipped clip at 30 fps. A pair that meets at a joint, or that already overlaps at rest, is rigJoint, and a deeper cuff stays rigJoint. Pose is a non-adjacent pair or a world hit, at an absolute 0.5 cm, and a clip fails only when that pose depth is over 0.5 cm. No bind subtraction, no lift, no clamp. The rig is not edited here.
+
+The rope hang plays the left hand overhead on a taut line, the elbow bent 48 degrees, the other arm out for balance, the knees a little bent, the legs together, and the head looking up the rope. On those 22 frames the deepest pose hit is the spine into the right thigh at 0.22 cm, so the rope clip does not fail. rigJoint on that clip is 7.44 cm. Printed pull numbers stay the proof line.
+
+The tag clip's chest into the right upper arm was 8.63 cm. The played arm path now lifts forward of the chest. The printed gather and claim stay the constants. On the 14 tag frames the deepest pose hit is the spine into the right thigh at 0.42 cm, so the tag clip does not fail. rigJoint on that clip is 7.77 cm.
+
+The line above is the pass 21 scan. The slide was the deepest fail on it: the right foot was 12.91 cm into the ground at t=0.067, and the held plant had the right heel at -4.26 cm. Pass 22 re-keyed that clip with joint angles only. The printed drop stays 0.525, and the hip mesh at the hold is still 37.15 cm. The lead thigh comes down and rolls off the trail thigh, the trail knee folds before the hips finish dropping, and the lead arm yaws off the chest. At the hold the lead sole is at 0.00 cm and the trail sole is 0.22 cm. On the 13 slide frames the deepest pose hit is the spine into the left thigh at 0.43 cm at t=0, and the world depth is 0, so the slide clip does not fail. The before/after at the old worst frame is `Docs/SmoothStills/pass22/slide-before.png` and `slide-after.png`. The held pose is `slide-hold.png`.
+
+The vault was the next fail: the left upper arm was 7.39 cm into the left thigh at t=0.233. Pass 23 re-keyed the played curve. The printed plant, knee, over, and land stay the constants, and the mantle window stays 0.40 s. The arms stay an uncrossed plant. Both legs swing out to their own sides and stay there until the hips have passed the obstacle, then come home. The hip takes the pitch and the spine stays near 8 degrees. On the plant the hips bone drops 10.0 cm, both knees bend 61.9 degrees, and the shins angle forward so each knee is 24.1 cm ahead of its ankle and 27.2 cm ahead of the pelvis. The soles sit 0.38 cm off the floor, inside the 0.5 cm window, and they are not in the ground. The pelvis is 11.8 cm behind the support foot. On the landing the hips bone drops 20.0 cm, both knees bend 79.9 degrees, the knees are 28.6 cm ahead of the ankles, the soles are at 0.06 cm, and the pelvis is 10.2 cm behind the feet. That drop is the hips bone. The capsule and the root are not moved. On the 13 vault frames the deepest pose hit is the spine into the left thigh at 0.42 cm, and the ground depth is 0. At the plant both hands sit 0.2 cm on the box top and are not inside it. Hinge ratio on the vault is at least 2.25. The side-swing frames, while the feet are off the box, sit the other way (pelvisBack down to -6.2 cm at t=0.167) because those feet are not the plant. Hip-into-thigh on that clip is rigJoint 7.61 cm and shin-into-thigh is rigJoint 2.45 cm. The before and after use the same camera at t=0.233. On that path the old pose puts the left hand 12.45 cm into the box, and the new pose is 0.01 cm, spine into the right thigh. The plant pair uses that same camera with a vertical through the support foot and a dot on the pelvis. The six-frame side sheet is the whole vault with the box and the hip line. Stills: `Docs/SmoothStills/pass23/vault-before.png`, `vault-after.png`, `vault-sheet.png`, `vault-hip-before.png`, and `vault-hip-after.png`.
+
+The roll was the next fail: the left forearm was 5.60 cm into the left thigh at t=0.167, and the spine was 4.35 cm into both thighs at the tuck (t=0). Pass 23 re-keyed the played roll with joint adds. The printed roll share, speed, thigh, knee, hip, spine, head, arm, and elbow stay the constants, and RollShot does not read the adds. The hip takes the fold (played hip 50 down to 14) and the spine stays rounded between 8 and 22 degrees, so it is not flattened to rest. The chin stays in. The thighs swing out to their own sides. On the 11 roll frames the deepest pose hit is the spine into the left thigh at 0.43 cm, and the world depth is 0. Hinge ratio is at least 1.75. The feet stay off the floor through the tuck (sole 10 cm and up), so pelvisBack on those frames is the swing, down to -52.3 cm at t=0.167, not a plant. Hip-into-thigh on that clip is rigJoint 7.93 cm and shin-into-thigh is rigJoint 3.86 cm. The before and after use the same camera at t=0.167. The plant pair at t=0 uses that camera with a vertical through the support foot and a dot on the pelvis. The six-frame side sheet is the whole roll with the floor and the hip line. Stills: `Docs/SmoothStills/pass23/roll-before.png`, `roll-after.png`, `roll-sheet.png`, `roll-hip-before.png`, and `roll-hip-after.png`.
+
+`hip-sit clips=2 loadedFrames=24 pelvisBackMin=-52.3 cm hingeMin=1.75 kneeMin=61.9 pelvisDropMin=10.0 cm fails=0`
+
+That line is the vault and the roll. kneeMin and pelvisDropMin are the plant and the landing, not the airborne frames. The vault plant knee is 61.9 degrees and the hips bone is 10.0 cm below standing. The landing knee is 79.9 degrees and the hips bone is 20.0 cm down. Both shins point forward, with the knee over and ahead of the ankle, and both soles are inside 0.5 cm of the floor. The roll has no foot plant. Its hinge stays at or above 1.75, and the negative pelvisBack is the airborne swing. Hip and knee hinge depth is rigJoint on both clips.
+
+Nine clips from that pass 21 scan are still open. Pose cm: zip 5.52 chest into upper arm, punch 5.09 chest into upper arm, wall 4.97 chest into upper arm, pad 4.28 spine into thigh, climb 3.74 spine into thigh, idle 1.80 chest into upper arm, stagger 1.08 foot into the ground, loco 0.97 chest into upper arm, sprint 0.97 chest into upper arm.
+
+Stills, mid-grey floor with key and rim light: `Docs/SmoothStills/pass21/rope-before-side.png`, `rope-before-threequarter.png`, `rope-after-side.png`, `rope-after-threequarter.png`, and `overlap.png` for the slide frame. The pass 20 rope pair is the earlier upright hang.
+
+`no-clip clips=14 frames=472 worldMax=0.38 selfMax=0.4 fails=0`
+
+Those three numbers are proposed, not in game. They come from a render-only shell settle. The 0.40 cm figure is the relief clamp, not a measurement of the clips the Unity build plays.
+
+The check walks every 30 fps frame of vault, climb, slide, wall run into wall jump, roll, pad, zip, grapple, punch, tag, stagger, idle, and both locomotion cycles. Joined neighbours (upper arm and forearm, thigh and shin, and the same for the other joints) are exempt only inside 3 cm of the shared joint. Gameplay timers are unchanged.
+
+The climb lip keeps the chest on the face and the lead foot in front of it. The forearm cuff still crossed the face by about 6 cm with the hands on the lip, so that shell is pressed onto the wall. The root does not step back, and the 30 fps table above is the settled pose. Later passes keep this check by importing `Tools/Tag/noclip_check.py`.
+
+Worst frame of each clip from that render settle, proposed, not in game. Every row is the 0.40 cm clamp:
+
+| Clip | Frame | Time | Pieces | Kind | cm |
+|---|---|---|---|---|---|
+| vault | 11 | 0.367 | LowerArm_R, UpperArm_R | self | 0.40 |
+| climb | 8 | 0.267 | Shoulder_R, UpperArm_R | self | 0.40 |
+| slide | 14 | 0.467 | Hips, UpperLeg_L | self | 0.40 |
+| wall | 17 | 0.567 | Shoulder_L, UpperArm_L | self | 0.40 |
+| roll | 0 | 0.000 | Shoulder_R, UpperArm_R | self | 0.40 |
+| pad | 10 | 0.333 | LowerLeg_R, UpperLeg_R | self | 0.40 |
+| zip | 5 | 0.167 | Hips, Spine | self | 0.40 |
+| grapple | 2 | 0.067 | Shoulder_L, UpperArm_L | self | 0.40 |
+| punch | 2 | 0.067 | LowerLeg_R, UpperLeg_R | self | 0.40 |
+| tag | 3 | 0.100 | LowerLeg_R, UpperLeg_R | self | 0.40 |
+| stagger | 6 | 0.200 | Shoulder_L, UpperArm_L | self | 0.40 |
+| idle | 167 | 5.567 | Hips, Spine | self | 0.40 |
+| loco | 3 | 0.100 | LowerLeg_R, UpperLeg_R | self | 0.40 |
+| sprint | 5 | 0.167 | Hips, UpperLeg_R | self | 0.40 |
+
+In-game red-overlap stills of the three worst frames, same floor and camera, are in `Docs/SmoothStills/pass20/noclip/`. The pass 18 pair in `Docs/SmoothStills/pass18/noclip/` is the render settle, not this measurement.
+
+Stills: `Docs/SmoothStills/pass18/` `vault-0.png` through `vault-7.png`, and the same eight frames for `climb`, `slide`, `wall`, and `roll`. Sheets: `vault-sheet.png`, `climb-sheet.png`, `slide-sheet.png`, `wall-sheet.png`, `roll-sheet.png`.
+
+`script-compile-check files=217 parseErrors=0 duplicateOrMissing=0`. Enemy, pocket, and stack AI lines are unchanged. Hot-path allocs stay `before=101 after=0`. Frame budget and frame-budget-split stay `steady=ok`. `transition-matrix` stays `over=0`.
