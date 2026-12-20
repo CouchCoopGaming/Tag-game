@@ -46,10 +46,19 @@ def load_keys(path):
                 "footL": nums[21], "footR": nums[22], "drop": nums[23],
                 "elbYawL": nums[24] if len(nums) > 24 else 0.0,
                 "elbYawR": nums[25] if len(nums) > 25 else 0.0,
-                "shoulderL": nums[26] if len(nums) > 26 else 0.0,
-                "thRollL": nums[27] if len(nums) > 27 else 0.0,
-                "thRollR": nums[28] if len(nums) > 28 else 0.0,
-                "hipDrop": nums[29] if len(nums) > 29 else 0.0,
+                # Evasion dumps have 31 numeric columns. PoseKeyDump has 30.
+                **({
+                    "headYaw": nums[26] if len(nums) > 26 else 0.0,
+                    "bank": nums[27] if len(nums) > 27 else 0.0,
+                    "seat": nums[28] if len(nums) > 28 else 0.0,
+                    "thRollL": nums[29] if len(nums) > 29 else 0.0,
+                    "thRollR": nums[30] if len(nums) > 30 else 0.0,
+                } if len(nums) >= 31 else {
+                    "shoulderL": nums[26] if len(nums) > 26 else 0.0,
+                    "thRollL": nums[27] if len(nums) > 27 else 0.0,
+                    "thRollR": nums[28] if len(nums) > 28 else 0.0,
+                    "hipDrop": nums[29] if len(nums) > 29 else 0.0,
+                }),
             })
     return frames
 
@@ -70,7 +79,7 @@ def apply_frame(arm, frame):
     clear_pose(arm)
     set_bone(arm, "Hips", frame["hip"], frame["hipYaw"], frame["lean"])
     set_bone(arm, "Spine", frame["spine"], frame["spineYaw"], 0.0)
-    set_bone(arm, "Head", frame["head"], 0.0, 0.0)
+    set_bone(arm, "Head", frame["head"], frame.get("headYaw", 0.0), 0.0)
     set_bone(arm, "UpperLeg_L", -frame["thL"], frame["yawL"], frame.get("thRollL", 0.0))
     set_bone(arm, "LowerLeg_L", -frame["knL"], frame.get("knYawL", 0.0), frame.get("knRollL", 0.0))
     set_bone(arm, "Foot_L", -frame["footL"], 0.0, 0.0)
