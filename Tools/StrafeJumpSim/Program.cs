@@ -8,6 +8,15 @@ static class Program
 {
     static int Main(string[] args)
     {
+        if (args != null && args.Length > 0 && args[0] == "fx-chase")
+        {
+            string dir = args.Length > 1 ? args[1] : "Docs/FxStills/pass21/plates";
+            // South lane, clear of the bar row at z=32 and the cling walls at x=50.
+            Tag.Level.ArenaStill.WriteChase(Path.Combine(dir, "pocket-a.png"), Tag.Level.ParkArena.Pocket, 22f, 14f, 90f);
+            Tag.Level.ArenaStill.WriteChase(Path.Combine(dir, "pocket-b.png"), Tag.Level.ParkArena.Pocket, 66f, 14f, -90f);
+            Console.WriteLine("fx-chase " + dir);
+            return 0;
+        }
         if (args != null && args.Length > 0 && args[0] == "--pose-keys")
         {
             PoseKeyDump.Write(Console.Out);
@@ -1102,6 +1111,65 @@ static class Program
         if (playAt < 0 || galleryAt < 0 || galleryAt < playAt)
         {
             Console.Error.WriteLine("motion gallery is not after Play in the build list");
+            return 1;
+        }
+
+        Console.WriteLine(Tag.Art.VerbExitProof.ProofLine());
+        if (!Tag.Art.VerbExitProof.Holds())
+        {
+            Console.Error.WriteLine("verb exits are not held");
+            return 1;
+        }
+
+        Console.WriteLine(Tag.Art.LandingRollPose.ProofLine());
+        if (!Tag.Art.LandingRollPose.Holds())
+        {
+            Console.Error.WriteLine("landing roll is not held");
+            return 1;
+        }
+
+        Tag.Art.VerbExitStills.Write(Path.Combine(RepoRoot(), "Docs", "AnimStills", "pass2"));
+
+        Console.WriteLine(Tag.FX.DustLook.ProofLine());
+        if (!Tag.FX.DustLook.Holds())
+        {
+            Console.Error.WriteLine("running dust is not held");
+            return 1;
+        }
+        Console.WriteLine(Tag.FX.ComicWords.ProofLine());
+        if (!Tag.FX.ComicWords.Holds())
+        {
+            Console.Error.WriteLine("comic words are not held");
+            return 1;
+        }
+        Tag.FX.FxStills.Write(Path.Combine(RepoRoot(), "Docs", "AnimStills", "pass3"));
+
+        Console.WriteLine(Tag.FX.VerbFxLook.ProofLine());
+        if (!Tag.FX.VerbFxLook.Holds())
+        {
+            Console.Error.WriteLine("verb fx is not held");
+            return 1;
+        }
+        Tag.FX.VerbFxStills.Write(Path.Combine(RepoRoot(), "Docs", "AnimStills", "pass4"));
+
+        Console.WriteLine(Tag.Art.VerbExitFit.ProofLine());
+        if (!Tag.Art.VerbExitFit.Holds())
+        {
+            Console.Error.WriteLine("exit fit is not held");
+            return 1;
+        }
+        Console.WriteLine(Tag.FX.Pass5Look.ProofLine());
+        if (!Tag.FX.Pass5Look.Holds())
+        {
+            Console.Error.WriteLine("pass 5 fx is not held");
+            return 1;
+        }
+        Tag.FX.Pass5Stills.Write(Path.Combine(RepoRoot(), "Docs", "AnimStills", "pass5"));
+
+        Console.WriteLine(Tag.FX.FxKitLook.ProofLine());
+        if (!Tag.FX.FxKitLook.Holds())
+        {
+            Console.Error.WriteLine("fx kit is not held");
             return 1;
         }
 
